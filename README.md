@@ -128,22 +128,22 @@ you can find working setups from users of this project here: [working setups](ht
 
 ## ESP32
 
-The firmware is currently only available for the following chips:
-
-**Standard ESP32 (Xtensa® 32-bit LX6, 4MB Flash)**
+**Supported ESP32 variants (at least 4 MB flash)**
 
 - `ESP32-WROOM-32 series` (e.g. WROOM, WROOM-32D, WROOM-32U)
 - `ESP32-WROVER series` (e.g. WROVER, WROVER-B, WROVER-IE)
 - `ESP32-MINI series`
-- `ESP32-S2 series`
 - `ESP32-S3 series`
 - `ESP32-C3 series`
 
-**Not compatible:**
+**Unsupported**
 
+- `ESP32-S2 series`
 - `ESP32-H series`
 - `YB-ESP32-S3-ETH`
 - `WT32-ETH01`
+
+Starting with firmware version **v2.0.0**, the ESP32-S2 is unsupported. Its limited internal RAM leaves too little headroom for reliable operation with the current feature set. For new builds, use an ESP32-S3 or ESP32-C3.
 
 ## CC1101 433Mhz
 
@@ -689,7 +689,7 @@ There is also a log function with which you can record various messages dependin
 
 <img style="width: 500px;" src="./Doc/webUI_logger.png">
 
-On ESP32-S2, the diagnostic log retains up to **128 entries** to fit its smaller internal data-RAM budget. Other supported ESP32 variants retain up to **200 entries**.
+The diagnostic log retains up to **200 entries**.
 
 ## Telnet
 
