@@ -63,7 +63,7 @@ define shutter groups to control several shutters at once
 stand alone timer function with fixed time, sunrise or sunset as trigger.
 
 - **Time-based percentage positioning:**
-Optional percentage targets with a reference run and per-shutter calibration. WebUI, MQTT and Home Assistant share the estimated opening: 0% closed, 100% open.
+Optional percentage targets with optional referencing and per-shutter calibration. WebUI, MQTT and Home Assistant share the estimated opening: 0% closed, 100% open.
 
 - **Original remote registration:**
 Assign captured single channels to one or several shutters on the Service page. Received individual and group commands update the shared status.
@@ -311,7 +311,13 @@ Changes are saved automatically. **GPIO and JAROLIFT protocol changes require a 
 
 ## Config Import and Export
 
-Use **Tools → Configuration file** to view, export or import `config.json`. Restart the controller after importing a backup so the restored JAROLIFT settings take effect.
+Under **Tools → Configuration**, view, export or import `config.json`. The selected import file may have any name; it is always stored as `config.json`. Valid JSON with the project's section is checked before replacement. The device restarts automatically after a successful import or restore.
+
+**Backup on device** copies the already saved configuration to `config_backup.json`. Restoring replaces the current configuration and keeps the backup. Both files show their last save time, or “Time unknown” if no valid device time was available. Write or space errors preserve the previous destination file.
+
+Use **Export backup** to download the saved snapshot as `config_backup.json` without restoring it first.
+
+The local backup uses the same flash and does not replace exporting a copy to a computer. It contains credentials and covers configuration only, not separately stored counters or history. Treat exported files as private and do not publish them unredacted.
 
 <img style="width: 500px;" src="./Doc/webUI_tools.png">
 
@@ -407,7 +413,7 @@ With positioning disabled globally, the additional position section is hidden. W
 
 - **Not calibrated:** only a compact notice and a link to calibration appear below the normal buttons.
 - **Calibrated:** a small shutter graphic and estimated opening are shown, together with a target slider and a separate execute button. Moving the slider selects a target; only pressing the execute button starts the movement.
-- **Position unknown:** no measured position is implied. A percentage target can still be requested because it starts with a reference run.
+- **Position unknown:** no measured position is implied. With referencing enabled, a percentage target can still be requested. Without referencing, first allow a full UP/DOWN run to complete.
 
 <img style="width: 500px;" src="./Doc/webUI_shutter.png">
 
@@ -440,7 +446,7 @@ The motors do not report their position or end stops. Positioning therefore uses
 
 Enable the feature under **Settings → Device → Position control**. It is optional and applies globally; only individually calibrated shutters receive percentage controls. Other shutters remain usable with their normal buttons.
 
-Every percentage request first travels to a known end position, regardless of the previously estimated position:
+By default, every percentage request first travels to a known end position, regardless of the previously estimated position:
 
 | Target opening | Movement |
 | --- | --- |
@@ -450,6 +456,8 @@ Every percentage request first travels to a known end position, regardless of th
 | 100% | Fully open. |
 
 The reference run uses the full calibrated travel time plus a reserve of 5%, at least one second and at most three seconds. The direction-change pause is 600 ms. This deliberately takes longer than a direct move, but avoids relying on a remembered starting position after unobserved remote operation.
+
+Under **Settings → Device → Position control → Reference run before positioning**, referencing can be disabled when shutters are controlled exclusively through the ESP. Intermediate moves then use the known estimated position directly. After restart, STOP, SHADE or cancellation, first allow a full UP/DOWN run to complete; intermediate targets are rejected until then. 0/100% remain available. Intermediate moves retain the shared queue to protect STOP timing.
 
 ### Calibrating a shutter
 
@@ -471,7 +479,7 @@ Keep the calibration page in the foreground. The browser sends a heartbeat; afte
 
 Calibration survives a restart; the current position estimate does not. STOP, SHADE and a restart make the position unknown. With calibrated shutters, manual UP/DOWN assumes the end position only after the full travel time plus reserve. Received commands from assigned original remotes update the same estimate, even without MQTT. Signals that are not received cannot be accounted for.
 
-Automatic target runs are processed sequentially. WebUI, MQTT and Home Assistant share a RAM queue for up to **16 waiting targets**, in addition to the active run. A new target replaces the waiting target for the same shutter without changing its queue position. The WebUI keeps other calibrated shutters usable and marks pending targets with a spinner in the execute button and a compact queued-target label; the queue position is available in the button tooltip. Calibration requires an idle controller and an empty queue. Manual commands have priority, cancel the automatic sequence and discard all waiting targets; there is no automatic restart. Once accepted, a normal percentage run is completed by the ESP even if the browser is closed. Motor learning/unlearning or end-position changes invalidate that shutter's calibration; disabling positioning or starting OTA aborts automatic movement sequences.
+Up to **16 automatic target runs** can overlap. WebUI, MQTT and Home Assistant also share a RAM queue for up to **16 waiting targets**. New requests are collected for 200 ms; reference runs start together per direction, followed by individually staggered target runs. STOP deadlines within a one-second window share a group STOP, adding up to approximately ±0.5 seconds of planned timing deviation. Upcoming STOPs take priority over further starts. A new target replaces the waiting target for the same shutter without changing its queue position. The WebUI keeps other calibrated shutters usable and marks pending targets with a spinner in the execute button and a compact queued-target label; the queue position is available in the button tooltip. Calibration requires an idle controller and an empty queue. Manual commands have priority, cancel the automatic sequence and discard all waiting targets; there is no automatic restart. Once accepted, a normal percentage run is completed by the ESP even if the browser is closed. Motor learning/unlearning or end-position changes invalidate that shutter's calibration; disabling positioning or starting OTA aborts automatic movement sequences.
 
 A reference run compensates for an unknown initial position. It cannot protect against an unreceived remote command during the run. Test 25%, 50% and 75% on each calibrated shutter before relying on the estimate.
 
@@ -629,7 +637,7 @@ payload:    {None}
 
 ### Percentage targets / Home Assistant
 
-With positioning enabled globally and valid channel calibration, `../cmd/position/1` through `/16` accept integer opening targets from 0 (closed) to 100 (open), without retain. The same reference sequence as the WebUI is used. Discovery automatically adds percentage control for eligible channels and removes it when disabled or uncalibrated. OPEN/CLOSE/STOP remain available; group percentage moves are not included.
+With positioning enabled globally and valid channel calibration, `../cmd/position/1` through `/16` accept integer opening targets from 0 (closed) to 100 (open), without retain. The same reference setting as the WebUI is used. Discovery automatically adds percentage control for eligible channels and removes it when disabled or uncalibrated. OPEN/CLOSE/STOP remain available; group percentage moves are not included.
 
 ### Remotes
 

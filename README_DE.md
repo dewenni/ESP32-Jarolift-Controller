@@ -64,7 +64,7 @@ Definiere bis zu 6 Rollladengruppen, um mehrere Rollläden auf einmal zu steuern
 für Stand-Alone Anwendung auch mit integrierter Timer Funktion mit fester Uhrzeit, Sonnenaufgang oder Sonnenuntergang als Auslöser.
 
 - **Zeitbasierte Positionssteuerung:**
-Optionale Prozentziele mit Referenzfahrt und individueller Kalibrierung je Rollladen. WebUI, MQTT und Home Assistant verwenden dieselbe geschätzte Öffnung: 0 % geschlossen, 100 % geöffnet.
+Optionale Prozentziele mit abschaltbarer Referenzfahrt und individueller Kalibrierung je Rollladen. WebUI, MQTT und Home Assistant verwenden dieselbe geschätzte Öffnung: 0 % geschlossen, 100 % geöffnet.
 
 - **Originalfernbedienungen zuordnen:**
 Einzelkanäle per Service-Dialog einem oder mehreren Rollläden zuordnen. Empfangene Einzel- und Gruppenbefehle werden für den gemeinsamen Status berücksichtigt.
@@ -310,7 +310,13 @@ Die Positionssteuerung wird unter **Gerät** zentral aktiviert. Jeder Rollladen 
 
 ## Konfiguration importieren und exportieren
 
-Unter **Tools → Konfigurationsdatei** lässt sich `config.json` anzeigen, exportieren und importieren. Nach dem Import einer Sicherung den Controller neu starten, damit die wiederhergestellten JAROLIFT-Einstellungen wirksam werden.
+Unter **Tools → Konfiguration** lässt sich `config.json` anzeigen, exportieren und importieren. Der Name der ausgewählten Importdatei ist beliebig; übernommen wird sie immer als `config.json`. Vor dem Ersetzen wird gültiges JSON mit dem projektspezifischen Abschnitt geprüft. Nach erfolgreichem Import oder Wiederherstellen startet das Gerät automatisch neu.
+
+**Backup auf dem Gerät** kopiert die bereits gespeicherte Konfiguration nach `config_backup.json`. Das Wiederherstellen ersetzt die aktuelle Konfiguration; das Backup bleibt erhalten. Beide Dateien zeigen ihren letzten Speicherzeitpunkt, bei fehlender gültiger Gerätezeit „Zeitpunkt unbekannt“. Schreib- oder Platzfehler lassen die bisherige Zieldatei bestehen.
+
+Mit **Backup exportieren** lässt sich der gesicherte Stand direkt als `config_backup.json` herunterladen, ohne ihn vorher wiederherzustellen.
+
+Das lokale Backup liegt auf demselben Flash und ersetzt keinen Export auf den Computer. Es enthält Zugangsdaten und sichert ausschließlich die Konfiguration, keine separat gespeicherten Zähler oder Verlaufsdaten. Exportierte Dateien vertraulich behandeln und nicht unbereinigt veröffentlichen.
 
 <img style="width: 500px;" src="./Doc/webUI_tools.png">
 
@@ -406,7 +412,7 @@ Bei global ausgeschalteter Positionssteuerung wird kein zusätzlicher Positionsb
 
 - **Nicht kalibriert:** Unter den normalen Tasten erscheinen nur ein kompakter Hinweis und der Link zur Kalibrierung.
 - **Kalibriert:** Eine kleine Rollladengrafik und die geschätzte Öffnung werden angezeigt, dazu Zielslider und separater Ausführen-Button. Verschieben des Sliders wählt nur den Sollwert; erst der Button startet die Fahrt.
-- **Position unbekannt:** Es wird keine gemessene Position vorgetäuscht. Ein Prozentziel kann trotzdem angefahren werden, da zuvor eine Referenzfahrt erfolgt.
+- **Position unbekannt:** Es wird keine gemessene Position vorgetäuscht. Mit Referenzfahrt kann trotzdem ein Prozentziel angefahren werden. Ohne Referenzfahrt zuerst eine vollständige AUF-/AB-Fahrt abwarten.
 
 <img style="width: 500px;" src="./Doc/webUI_shutter.png">
 
@@ -438,7 +444,7 @@ Die Motoren melden weder Position noch Endlage zurück. Die Positionssteuerung a
 
 Unter **Einstellungen → Gerät → Positionssteuerung** wird die optionale Funktion global aktiviert. Prozentcontrols erscheinen nur bei individuell kalibrierten Rollläden. Andere Rollläden bleiben über die normalen Tasten bedienbar.
 
-Jede Prozentanforderung fährt zuerst eine bekannte Endlage an, unabhängig von der zuvor geschätzten Position:
+Standardmäßig fährt jede Prozentanforderung zuerst eine bekannte Endlage an, unabhängig von der zuvor geschätzten Position:
 
 | Zielöffnung | Ablauf |
 | --- | --- |
@@ -448,6 +454,8 @@ Jede Prozentanforderung fährt zuerst eine bekannte Endlage an, unabhängig von 
 | 100 % | Vollständig öffnen. |
 
 Die Referenzfahrt verwendet die vollständige kalibrierte Fahrzeit mit 5 % Reserve, mindestens einer und höchstens drei Sekunden. Vor dem Richtungswechsel liegt eine Pause von 600 ms. Das dauert bewusst länger als eine direkte Fahrt, vermeidet aber die Abhängigkeit von einem gemerkten Ausgangswert nach unbemerkter Fernbedienungsbetätigung.
+
+Unter **Einstellungen → Gerät → Positionssteuerung → Referenzfahrt vor Positionsvorgabe** kann die Referenzfahrt ausgeschaltet werden, wenn ausschließlich der ESP die Rollläden bedient. Zwischenziele werden dann direkt aus einer bekannten Schätzposition berechnet. Nach Neustart, STOP, SCHATTEN oder Abbruch zuerst vollständig AUF oder AB fahren lassen; bis dahin werden Zwischenziele abgewiesen. 0/100 % bleiben möglich. Der Befehlspuffer für Zwischenziele bleibt aktiv, um die STOP-Zeitpunkte zu schützen.
 
 ### Einen Rollladen kalibrieren
 
@@ -469,7 +477,7 @@ Die Kalibrierungsseite im Vordergrund lassen. Der Browser sendet Lebenszeichen; 
 
 Die Kalibrierung bleibt nach einem Neustart erhalten, die aktuelle Positionsschätzung nicht. STOP, SCHATTEN und Neustart setzen die Position auf unbekannt. Bei kalibrierten Rollläden wird nach manuellem AUF/AB erst nach vollständiger Fahrzeit plus Reserve eine Endlage angenommen. Empfangene Befehle zugeordneter Originalfernbedienungen aktualisieren dieselbe Schätzung, auch ohne MQTT. Nicht empfangene Signale können nicht berücksichtigt werden.
 
-Automatische Zielanfahrten werden nacheinander ausgeführt. WebUI, MQTT und Home Assistant teilen einen RAM-Puffer für bis zu **16 wartende Ziele**, zusätzlich zur laufenden Fahrt. Ein neuer Sollwert ersetzt den wartenden Auftrag desselben Rollladens, ohne dessen Platz zu verändern. Andere kalibrierte Rollläden bleiben im WebUI bedienbar; wartende Ziele zeigen „Ziel · wartet“ und einen Spinner anstelle des Play-Symbols. Der Platz im Puffer ist über den Button-Tooltip verfügbar. Eine Kalibrierung benötigt einen freien Controller und einen leeren Puffer. Manuelle Befehle haben Vorrang, brechen die automatische Sequenz ab und verwerfen alle wartenden Ziele; es gibt keinen automatischen Wiederanlauf. Eine angenommene reguläre Prozentfahrt führt der ESP auch nach Schließen des Browsers zu Ende. Anlern-/Entlernbefehle oder Endlagenänderungen machen die Kalibrierung des betreffenden Rollladens ungültig. Deaktivieren der Positionssteuerung oder Starten eines OTA-Updates bricht automatische Fahrsequenzen ab.
+Bis zu **16 automatische Zielanfahrten** können parallel laufen. WebUI, MQTT und Home Assistant teilen zusätzlich einen RAM-Puffer für bis zu **16 wartende Ziele**. Neue Vorgaben werden 200 ms gesammelt; Referenzfahrten starten gemeinsam je Richtung, individuelle Teilfahrten nacheinander. STOP-Zeitpunkte innerhalb eines Ein-Sekunden-Fensters werden als Gruppen-STOP zusammengefasst (planmäßige zusätzliche Zeitabweichung bis etwa ±0,5 Sekunden). Anstehende STOPs haben Vorrang vor weiteren Starts. Ein neuer Sollwert ersetzt den wartenden Auftrag desselben Rollladens, ohne dessen Platz zu verändern. Andere kalibrierte Rollläden bleiben im WebUI bedienbar; wartende Ziele zeigen „Ziel · wartet“ und einen Spinner anstelle des Play-Symbols. Der Platz im Puffer ist über den Button-Tooltip verfügbar. Eine Kalibrierung benötigt einen freien Controller und einen leeren Puffer. Manuelle Befehle haben Vorrang, brechen die automatische Sequenz ab und verwerfen alle wartenden Ziele; es gibt keinen automatischen Wiederanlauf. Eine angenommene reguläre Prozentfahrt führt der ESP auch nach Schließen des Browsers zu Ende. Anlern-/Entlernbefehle oder Endlagenänderungen machen die Kalibrierung des betreffenden Rollladens ungültig. Deaktivieren der Positionssteuerung oder Starten eines OTA-Updates bricht automatische Fahrsequenzen ab.
 
 Eine Referenzfahrt gleicht eine unbekannte Ausgangslage aus. Gegen einen unbemerkt bleibenden Fernbedienungsbefehl während der Fahrt schützt sie nicht. Nach der Kalibrierung 25 %, 50 % und 75 % an jedem Rollladen prüfen.
 
@@ -628,7 +636,7 @@ payload:    {None}
 
 ### Prozentziele / Home Assistant
 
-Bei global aktivierter Positionssteuerung und gültiger Kanalkalibrierung akzeptiert `../cmd/position/1` bis `/16` Ganzzahlen von 0 (geschlossen) bis 100 (geöffnet), ohne Retain. Die Fahrt nutzt dieselbe Referenzfahrt wie im WebUI. Discovery ergänzt die Prozentsteuerung automatisch für diese Kanäle und entfernt sie beim Deaktivieren oder bei ungültiger Kalibrierung. AUF/AB/STOP bleiben verfügbar; Gruppen-Prozentfahrten sind nicht enthalten.
+Bei global aktivierter Positionssteuerung und gültiger Kanalkalibrierung akzeptiert `../cmd/position/1` bis `/16` Ganzzahlen von 0 (geschlossen) bis 100 (geöffnet), ohne Retain. Die Fahrt nutzt dieselbe Einstellung zur Referenzfahrt wie im WebUI. Discovery ergänzt die Prozentsteuerung automatisch für diese Kanäle und entfernt sie beim Deaktivieren oder bei ungültiger Kalibrierung. AUF/AB/STOP bleiben verfügbar; Gruppen-Prozentfahrten sind nicht enthalten.
 
 ### Remotes (Fernbedienungen)
 
