@@ -167,30 +167,25 @@ bool checkTimerTrigger(const s_cfg_timer &timer, uint8_t currentHour, uint8_t cu
     uint8_t eventHour, eventMinute;
     getSunriseOrSunset(timer.type, timer.offset_value, config.geo.latitude, config.geo.longitude, eventHour, eventMinute);
 
-    // Check min/max time ranges:
+    // Compare complete times so crossing an hour also replaces the minutes.
+    int eventTime = eventHour * 60 + eventMinute;
     if (timer.use_min_time) {
-      uint8_t minHour = getHour(timer.min_time_value);
-      uint8_t minMinute = getMinute(timer.min_time_value);
-      if (minHour >= 0) {
-        eventHour = max(eventHour, minHour);
-      }
-      if (eventHour == minHour) {
-        eventMinute = max(eventMinute, minMinute);
+      int minHour = getHour(timer.min_time_value);
+      int minMinute = getMinute(timer.min_time_value);
+      if (minHour >= 0 && minMinute >= 0) {
+        eventTime = max(eventTime, minHour * 60 + minMinute);
       }
     }
 
     if (timer.use_max_time) {
-      uint8_t maxHour = getHour(timer.max_time_value);
-      uint8_t maxMinute = getMinute(timer.max_time_value);
-      if (maxHour >= 0) {
-        eventHour = min(eventHour, maxHour);
-      }
-      if (eventHour == maxHour) {
-        eventMinute = min(eventMinute, maxMinute);
+      int maxHour = getHour(timer.max_time_value);
+      int maxMinute = getMinute(timer.max_time_value);
+      if (maxHour >= 0 && maxMinute >= 0) {
+        eventTime = min(eventTime, maxHour * 60 + maxMinute);
       }
     }
 
-    return (eventHour == currentHour && eventMinute == currentMinute);
+    return (eventTime == currentHour * 60 + currentMinute);
   }
   return false;
 }

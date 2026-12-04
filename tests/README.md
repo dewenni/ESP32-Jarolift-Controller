@@ -1,6 +1,6 @@
 # Host regression tests
 
-These tests are maintained checks for positioning, MQTT/Home Assistant discovery,
+These tests are maintained checks for positioning, timer limits, MQTT/Home Assistant discovery,
 remote mapping, base serial migration, RF transmission and decoding, and OTA
 confirmation. They execute application code on the development computer with fake
 clocks, radio/network interfaces, an in-memory filesystem or a small DOM harness.
@@ -14,6 +14,8 @@ They do not flash an ESP, contact an MQTT broker or move a shutter.
 - A C++17 compiler available as `c++`. The RF tests additionally require
   AddressSanitizer and UndefinedBehaviorSanitizer support, as provided by Clang
   or a suitably configured GCC installation.
+- `test_timer_limits.py` needs only Python and `c++`; it compiles the actual
+  `src/timer.cpp` against minimal fake hardware/configuration headers.
 - ArduinoJson 7 headers from the project's installed PlatformIO dependencies.
   The tests look under `.pio/libdeps/*/ArduinoJson/src`. Alternatively set
   `ARDUINOJSON_DIR` to an existing ArduinoJson `src` directory. Nothing is
@@ -39,6 +41,7 @@ Individual scripts can also be run with `python3 tests/test_….py` or
 | --- | --- |
 | `test_position_model.cpp` | Direction-specific timing curves, slat times, reference direction, direct travel between known positions, reserve, reversal pause, STOP timing, endpoints and timer rollover. |
 | `test_shutter_position.py` | Actual position controller with a blocking 340 ms radio simulation: 200 ms collection, grouped reference/endpoint starts, 16 active and 16 waiting targets/replacement, overlapping direct runs, grouped STOPs including the exact 1000/1001 ms boundary and opposite directions, timing within 1 s under simulated load, STOP priority, six short direct runs without an artificial four-channel stall, replanning after a short newcomer, short moves, same-channel follow-ups, queue revalidation, unknown-start rejection, no-op, manual/remote cancellation, calibration ownership/timeout/apply, send failures, OTA and timer rollover. |
+| `test_timer_limits.py` | Actual timer implementation with simulated sunrise/sunset minutes: positive/negative offsets, complete-minute minimum/maximum clamps, same-hour ranges, exact boundaries, rejection of the old incorrectly clamped trigger times, and unchanged fixed-time behavior. |
 | `test_mqtt_position.py` | Actual MQTT routing and discovery: 0/100 scale, conditional percentage control, stable entity identity, legacy commands, reconnect and maximum field lengths. |
 | `test_remote_mapping.py` | Actual mapping code: two-press registration, single/group source matching, shared targets, per-motor removal, Unicode, limits, persistence and migration. |
 | `test_serial_migration.py` | Configuration v8 migration through the load path used at boot and for imports, fresh defaults, repeat loads, save failures, recovery and reference-setting persistence. Also checks which base serial inputs the WebUI formats and which the WebSocket accepts. |
@@ -50,7 +53,9 @@ Individual scripts can also be run with `python3 tests/test_….py` or
 | `test_position_ui.cjs` | Actual frontend logic: feature/calibration visibility, slider without immediate transmission, explicit execute, calibration steps, apply/cancel, queued target display/replacement, multiple independent active phases and per-channel busy state. |
 | `test_remote_mapping_ui.cjs` | Actual frontend logic: selected motor, confirmation before save, Unicode limit, removal, session ownership and cleanup after disconnect. |
 
-The position-model check is compiled by the suite runner. RF tests extract the
+The timer-limit test simulates the sun event minutes and does not test astronomical
+calculation, timezone or daylight-saving transitions, or an ESP/device. The
+position-model check is compiled by the suite runner. RF tests extract the
 relevant methods and fields directly from the library source. They use fixed-width
 32-bit arithmetic to match the ESP and synthetic test keys.
 If source boundaries change, adapt this harness rather than duplicating production
