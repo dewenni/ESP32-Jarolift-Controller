@@ -16,6 +16,7 @@ def main():
     # Do not let a future test_*.py silently become part of the maintained suite.
     scripts = [
         (sys.executable, "test_shutter_position.py"),
+        (sys.executable, "test_timer_limits.py"),
         (sys.executable, "test_mqtt_position.py"),
         (sys.executable, "test_remote_mapping.py"),
         (sys.executable, "test_rx_glitch.py"),
