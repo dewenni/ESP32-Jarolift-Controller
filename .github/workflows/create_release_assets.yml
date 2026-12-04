@@ -63,7 +63,7 @@ jobs:
         run: python -m pip install -r .github/requirements-build.txt
 
       - name: Build release from source
-        run: pio run -e esp32 -e esp32s2 -e esp32s3 -e esp32c3
+        run: pio run -e esp32 -e esp32s3 -e esp32c3
 
       - name: Run host checks
         run: python -B tests/run_tests.py
@@ -74,7 +74,7 @@ jobs:
         shell: bash
         run: |
           assets=()
-          for chip in esp32 esp32s2 esp32s3 esp32c3; do
+          for chip in esp32 esp32s3 esp32c3; do
             for kind in flash ota; do
               file="release/${chip}_jarolift_${kind}_${RELEASE_TAG}.bin"
               test -s "$file"

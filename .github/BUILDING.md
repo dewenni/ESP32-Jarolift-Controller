@@ -54,8 +54,8 @@ not remove files belonging to another environment or an older version.
 ## Firmware releases
 
 `create_release_assets.yml` checks the tag against `include/config.h` and the
-first nonempty line of `changeNew.md`, builds that exact tag for `esp32`, `esp32s2`, `esp32s3` and `esp32c3`
-in that order, then uploads all eight matching flash and OTA binaries from
+first nonempty line of `changeNew.md`, builds that exact tag for `esp32`, `esp32s3` and `esp32c3`
+in that order, then uploads all six matching flash and OTA binaries from
 `release/`. Release notes come from
 `changeNew.md`. A failed version check, build or missing binary prevents release
 creation. No devices are flashed.
@@ -79,8 +79,8 @@ python3 -B tests/run_tests.py
 ```
 
 For a clean build, use a fresh clone of the branch and run
-`pio run -e esp32 -e esp32s2 -e esp32s3 -e esp32c3`.
-It must generate five HTML/CSS/JS assets plus `web/output/sim.json`, and eight
+`pio run -e esp32 -e esp32s3 -e esp32c3`.
+It must generate five HTML/CSS/JS assets plus `web/output/sim.json`, and six
 nonempty versioned binaries under `release/`. Copy the demo configuration as
 above before deploying Pages. These local checks do not verify GitHub token
 permissions, environment rules or the actual upload/deployment on GitHub.

@@ -129,22 +129,22 @@ Du findest funktionierende Setups von Benutzern dieses Projekts hier: [funktioni
 
 ## ESP32
 
-Die Firmware ist aktuell nur für folgende Chips erstellt
-
-**Standard ESP32 (Xtensa® 32-bit LX6, 4MB Flash)**
+**Unterstützte ESP32-Varianten (mindestens 4 MB Flash)**
 
 - `ESP32-WROOM-32 Serie` (z.B. WROOM, WROOM-32D, WROOM-32U)
 - `ESP32-WROVER Serie` (z. B. WROVER, WROVER-B, WROVER-IE)
 - `ESP32-MINI Serie`
-- `ESP32-S2 series`
-- `ESP32-S3 series`
-- `ESP32-C3 series`
+- `ESP32-S3 Serie`
+- `ESP32-C3 Serie`
 
-**nicht Kompatibel:**
+**Nicht unterstützt**
 
-- `ESP32-H series`
+- `ESP32-S2 Serie`
+- `ESP32-H Serie`
 - `YB-ESP32-S3-ETH`
 - `WT32-ETH01`
+
+Ab Firmware-Version **v2.0.0** entfällt die Unterstützung für den ESP32-S2. Sein begrenzter interner RAM bietet zu wenig Reserve für einen zuverlässigen Betrieb mit dem aktuellen Funktionsumfang. Für neue Aufbauten eignen sich ESP32-S3 oder ESP32-C3.
 
 ## CC1101 433Mhz
 
@@ -696,7 +696,7 @@ Außerdem gibt es eine Log-Funktion, mit der je nach Filter verschiedene Meldung
 
 <img style="width: 500px;" src="./Doc/webUI_logger.png">
 
-Beim ESP32-S2 speichert das Diagnose-Logbuch bis zu **128 Einträge**, um den begrenzteren internen Daten-RAM zu berücksichtigen. Andere unterstützte ESP32-Varianten behalten bis zu **200 Einträge**.
+Das Diagnose-Logbuch speichert bis zu **200 Einträge**.
 
 ## Telnet
 
