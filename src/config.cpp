@@ -458,6 +458,9 @@ void configSaveToFile() {
   doc["jaro"]["masterLSB"] = config.jaro.masterLSB;
 
   doc["jaro"]["learn_mode"] = config.jaro.learn_mode;
+  // Firmware before v9 reads only this key: after an OTA rollback remote 1
+  // (shutters 1-16) keeps its radio identity.
+  doc["jaro"]["serial"] = config.jaro.remote[0].serial;
 
   JsonArray remotes = doc["jaro"]["remote"].to<JsonArray>();
   for (const auto &r : config.jaro.remote) {

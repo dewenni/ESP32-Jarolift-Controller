@@ -164,6 +164,89 @@ void expectFile(const char *path, int version, uint32_t serial) {
   const JsonVariantConst stored = version < 9 ? JsonVariantConst(doc["jaro"]["serial"])
                                               : JsonVariantConst(doc["jaro"]["remote"][0]["serial"]);
   assert(doc["version"] == version && stored == serial);
+  if (version >= 9)
+    assert(doc["jaro"]["serial"] == serial); // Read by firmware before v9.
+}
+
+// A complete v8 file as written by v2.1.0: 16 shutters, 6 groups and 6 timers
+// with 16-bit masks, calibration and a mapping. Everything must survive.
+void expectFullV8Migration() {
+  JsonDocument doc;
+  doc["version"] = 8;
+  doc["jaro"]["serial"] = 0x12DEA0;
+  doc["jaro"]["masterMSB"] = 0x23456789;
+  doc["jaro"]["masterLSB"] = 0x87654321;
+  doc["jaro"]["learn_mode"] = true;
+  for (int i = 0; i < 16; ++i) {
+    doc["jaro"]["ch_enable"][i] = i % 3 != 1;
+    doc["jaro"]["ch_name"][i] = std::string("Shutter ") + std::to_string(i + 1);
+    doc["position"]["calibration"][i].to<JsonArray>();
+    for (uint32_t t : {2400u, 15800u, 28600u, 12200u, 26400u, 29800u})
+      doc["position"]["calibration"][i].add(i == 15 ? t : 0u);
+  }
+  doc["position"]["enable"] = true;
+  doc["position"]["reference"] = false;
+  for (int i = 0; i < 6; ++i) {
+    doc["jaro"]["grp_enable"][i] = true;
+    doc["jaro"]["grp_name"][i] = std::string("Group ") + std::to_string(i + 1);
+    doc["jaro"]["grp_mask"][i] = i == 5 ? 0xFFFF : 0x8001 >> i;
+    JsonObject timer = doc["timer"].add<JsonObject>();
+    timer["enable"] = true;
+    timer["type"] = 2;
+    timer["offset_value"] = -15;
+    timer["cmd"] = 1;
+    timer["friday"] = true;
+    timer["grp_mask"] = i == 5 ? 0xFFFF : 1 << i;
+    timer["time_value"] = "07:30";
+  }
+  doc["remoteMappings"][0]["serial"] = 0x01234567;
+  doc["remoteMappings"][0]["targets"] = 0x8000;
+  auto &file = LittleFS.files[configPath];
+  file.clear();
+  assert(serializeJson(doc, file));
+
+  configLoadFromFile();
+  assert(config.version == 9 && config.jaro.remote[0].serial == 0x12DEA0);
+  assert(!strcmp(config.jaro.remote[0].name, "Remote 1") && !strcmp(config.jaro.remote[11].name, "Remote 12"));
+  for (int r = 1; r < MAX_REMOTES; ++r)
+    assert(config.jaro.remote[r].serial == 0);
+  for (int i = 0; i < MAX_SHUTTERS; ++i) {
+    assert(config.jaro.ch_remote[i] == i / 16 && config.jaro.ch_channel[i] == i % 16);
+    if (i < 16) {
+      assert(config.jaro.ch_enable[i] == (i % 3 != 1));
+      assert(std::string(config.jaro.ch_name[i]) == "Shutter " + std::to_string(i + 1));
+    } else {
+      assert(!config.jaro.ch_enable[i] && !config.position.calibration[i].valid());
+    }
+  }
+  assert(config.position.enable && !config.position.reference);
+  assert(config.position.calibration[15].valid() && !config.position.calibration[14].valid());
+  for (int i = 0; i < MAX_GROUPS; ++i) {
+    assert(config.jaro.grp_enable[i] == (i < 6));
+    assert(config.jaro.grp_mask[i] == (i == 5 ? 0xFFFFu : i < 6 ? 0x8001u >> i : 0u));
+  }
+  assert(!strcmp(config.jaro.grp_name[5], "Group 6"));
+  for (int i = 0; i < MAX_TIMERS; ++i) {
+    const auto &t = config.timer[i];
+    assert(t.enable && t.type == 2 && t.offset_value == -15 && t.cmd == 1 && t.friday && !t.monday);
+    assert(t.grp_mask == (i == 5 ? 0xFFFFu : 1u << i) && !strcmp(t.time_value, "07:30"));
+  }
+  assert(mappings[0]["serial"] == 0x01234567 && mappings[0]["targets"] == 0x8000 && loadedMappingVersion == 8);
+
+  // Saved as v9 with 12 remotes, 32 shutters and 12 groups; the old serial key
+  // stays for firmware before v9 (OTA rollback).
+  JsonDocument saved;
+  assert(!deserializeJson(saved, LittleFS.files.at(configPath)));
+  assert(saved["version"] == 9 && saved["jaro"]["serial"] == 0x12DEA0);
+  assert(saved["jaro"]["remote"].size() == MAX_REMOTES && saved["jaro"]["remote"][0]["serial"] == 0x12DEA0);
+  assert(saved["jaro"]["ch_name"].size() == MAX_SHUTTERS && saved["jaro"]["ch_remote"].size() == MAX_SHUTTERS);
+  assert(saved["jaro"]["grp_mask"].size() == MAX_GROUPS && saved["timer"].size() == MAX_TIMERS);
+  assert(saved["jaro"]["ch_name"][15] == "Shutter 16" && saved["timer"][5]["grp_mask"] == 0xFFFF);
+
+  // Loading the migrated file again changes nothing.
+  configLoadFromFile();
+  assert(config.jaro.remote[0].serial == 0x12DEA0 && config.jaro.grp_mask[5] == 0xFFFF);
+  assert(config.jaro.ch_channel[15] == 15 && config.jaro.ch_remote[16] == 1 && config.timer[3].grp_mask == 8);
 }
 
 void expectMigration(int version, uint32_t oldSerial, uint32_t newSerial) {
@@ -238,6 +321,7 @@ int main() {
     assert(config.jaro.ch_remote[30] == 1 && config.jaro.ch_channel[30] == 14);
   }
 
+  expectFullV8Migration();
   expectMigration(0, 0x012345, 0x123450);
   expectMigration(6, 0x0ABCDE, 0xABCDE0);
   expectMigration(7, 0x000000, 0x000000);
