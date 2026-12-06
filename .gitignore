@@ -21,3 +21,7 @@ work
 # Generated locally and by CI; published as release/Pages artifacts
 /web/output/
 /release/
+
+# SolidJS WebUI components (web/solid): dependencies and generated bundle
+/web/solid/node_modules/
+/web/js/solid_components.js

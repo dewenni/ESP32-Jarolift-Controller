@@ -15,7 +15,8 @@ function node(id){const n=new Node();n.id=id;return n;}
 const html=fs.readFileSync(path.join(root,'web/html/04_service.html'),'utf8');
 for(const [,id] of html.matchAll(/id="([^"]+)"/g))node(id);
 node('cfg_lang').value='0';node('cfg_position_enable');node('cfg_position_reference');
-for(let i=0;i<16;i++){const n=node('p01_jaro_ch_name_'+i);n.parentElement=new Node();}
+// Rendered by the SolidJS components (web/solid) in the real page.
+for(let i=0;i<16;i++){const n=node('p01_jaro_ch_name_'+i);n.parentElement=new Node();node('p04_shutter_name_'+i);}
 nodes.get('p04_position_dialog').parentElement=new Node();nodes.get('p04_service_setup').clientWidth=1000;
 const select=nodes.get('p04_selected_shutter');select.value='0';select.selectedOptions=[{textContent:'Wohnzimmer'}];
 const context=vm.createContext({console,crypto:require('crypto').webcrypto,ws:{readyState:1},WebSocket:{OPEN:1},getComputedStyle:()=>({display:'block'}),sendData:(id,data)=>sent.push({id,...JSON.parse(data)}),setInterval:fn=>intervals.push(fn),document:{getElementById:id=>nodes.get(id),createElement:tag=>new Node(tag),addEventListener:(k,fn)=>docEvents[k]=fn},window:{addEventListener:(k,fn)=>winEvents[k]=fn}});

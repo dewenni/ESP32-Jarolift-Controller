@@ -209,6 +209,7 @@ Beispiel für einen generischen ESP32-Mini (Standard SPI Port wird vom CC1101 ve
 
 Die Software wurde mit [Visual Studio Code](https://code.visualstudio.com) und dem [pioarduino-Plugin](https://github.com/pioarduino/pioarduino-vscode-ide) erstellt.  
 Nach der Installation der Software kannst du das Projekt von GitHub klonen oder als zip herunterladen und in PlatformIO öffnen.
+Für den Build wird zusätzlich [Node.js](https://nodejs.org) 22 LTS (mit npm) für die WebUI-Komponenten in `web/solid` benötigt; PlatformIO startet den npm-Build automatisch.
 Dann noch den `upload_port` und die entsprechenden Einstellungen in `platformio.ini` an deinen USB-zu-Seriell-Adapter anpassen den Code auf den ESP hochladen.
 
 > [!NOTE]

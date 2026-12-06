@@ -210,6 +210,7 @@ Example for generic ESP32-Mini (Standard SPI port is used by CC1101)
 
 The software is created with [Visual Studio Code](https://code.visualstudio.com) and the [pioarduino-Plugin](https://github.com/pioarduino/pioarduino-vscode-ide).  
 After installing the software you can clone the project from GitHub or you can download it as zip and open it in PlatformIO.
+The build additionally needs [Node.js](https://nodejs.org) 22 LTS (with npm) for the WebUI components in `web/solid`; PlatformIO runs the npm build automatically.
 Then adapt the `upload_port` and corresponding settings in `platformio.ini` to your USB-to-serial Adapter and upload the code to the ESP.
 
 > [!NOTE]

@@ -542,3 +542,10 @@ const user_translations = {
     en: "unlearn",
   },
 };
+
+// Returns a translation key for a data-i18n attribute set from JavaScript
+// (SolidJS components in web/solid); localizePage() translates it. The table
+// lookup lets EspWebUI's checkText.py report keys missing from these tables.
+function i18nKey(key) {
+  return (lib_translations[key] || user_translations[key]) && key;
+}
