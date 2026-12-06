@@ -48,8 +48,8 @@ Er benötigt einen C++17-Compiler und ersetzt keinen Verbindungstest am ESP.
 
 `<prefix>/cmd/position/N` nimmt ganzzahlige Öffnungsziele von 0 bis 100 ohne Retain an.
 Die Positionssteuerung nutzt für MQTT, Home Assistant und WebUI dieselbe feste
-Warteschlange mit bis zu 16 wartenden Aufträgen zusätzlich zur aktiven Fahrt.
-Aufträge werden nacheinander mit Referenzfahrt ausgeführt. Pro Kanal wartet höchstens
+Warteschlange mit bis zu 32 wartenden Aufträgen zusätzlich zur aktiven Fahrt.
+Aufträge werden nacheinander mit Referenzfahrt ausgeführt. Pro Rollladen wartet höchstens
 ein Ziel; ein neuer Sollwert ersetzt den wartenden Wert an derselben Stelle.
 Während einer Kalibrierung werden keine Positionsziele angenommen.
 

@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 HEADERS={
 'Arduino.h':'#pragma once\n#include <cstdint>\n#include <cstring>\n#include <cstdio>\nuint32_t millis();\n',
 'EspSysUtil.h':'#pragma once\nnamespace EspSysUtil {struct OTA {bool active=false;static OTA&getInstance(){static OTA x;return x;}bool isActive(){return active;}};}\n',
-'config.h':'#pragma once\n#include <remoteMapping.h>\nstruct Config{RemoteMapping remoteMappings[REMOTE_MAPPING_LIMIT];struct{bool ch_enable[16]={};char ch_name[16][64]={};}jaro;};extern Config config;\n',
+'config.h':'#pragma once\n#include <remoteMapping.h>\n#define MAX_SHUTTERS 32\ntypedef uint32_t ShutterMask;\nconstexpr ShutterMask shutterBit(uint8_t s){return ShutterMask(1)<<s;}\nstruct Config{RemoteMapping remoteMappings[REMOTE_MAPPING_LIMIT];struct{bool ch_enable[MAX_SHUTTERS]={};char ch_name[MAX_SHUTTERS][64]={};}jaro;};extern Config config;\n',
 'webUI.h':'#pragma once\n#include <ArduinoJson.h>\n#include <string>\nstruct Web{std::string data;void wsUpdateWebJSON(JsonDocument&d){data.clear();serializeJson(d,data);}};extern Web webUI;\n'}
 MAIN=r'''
 #include <Arduino.h>
@@ -24,7 +24,7 @@ void confirmed(uint32_t serial=0xc7c0001,uint16_t mask=2){signal(serial,mask);cl
 void save(unsigned ch=0,const char*name="Wohnzimmer"){JsonDocument d;d["a"]="save";d["token"]=7;d["channel"]=ch;d["name"]=name;std::string s;serializeJson(d,s);command(s.c_str());}
 void cancel(){command(R"({"a":"cancel","token":7,"channel":0})");}
 int main(){
- for(unsigned ch=0;ch<16;++ch)config.jaro.ch_enable[ch]=true;
+ for(unsigned ch=0;ch<MAX_SHUTTERS;++ch)config.jaro.ch_enable[ch]=true;
  listen();assert(state()["phase"]==1);
  command(R"({"a":"listen","token":8,"channel":0})");assert(state()["error"]=="busy");
  signal(0xc7c0000,0x3f);assert(state()["error"]=="group");assert(state()["phase"]==1);
@@ -48,6 +48,9 @@ int main(){
  // Channel 16 uses the high bit, including in a group telegram.
  listen(4);confirmed(0x004c000f,0x8000);save(4);assert(remoteMappingReceive(0x004c0000,0x8889,8).targets==16);
  listen(5);confirmed(0x004c000e,0x4000);save(5);assert(remoteMappingReceive(0x004c000e,0x403f,8).targets==32);
+ // Shutter 32 uses bit 31 of the shutter mask; index 32 does not exist.
+ listen(31);confirmed(0x2222,1);save(31);assert(remoteMappingReceive(0x222f,1,8).targets==0x80000000u);
+ listen(32);assert(state()["phase"]!=1);
  // UTF-8 names are limited by Unicode characters, not bytes.
  std::string name;for(int i=0;i<32;++i)name+="😀";
  listen(6);confirmed(0x1111,1);save(6,name.c_str());assert(state()["result"]=="saved");
@@ -66,9 +69,11 @@ int main(){
  remoteMappingLoad(old,6);assert(remoteMappingReceive(0xc7c000f,0x3f,8).targets==1);assert(config.remoteMappings[1].legacyGroup);
  stored.clear();remoteMappingSave(stored.to<JsonObject>());saved.clear();serializeJson(stored,saved);stored.clear();assert(!deserializeJson(stored,saved));remoteMappingLoad(stored["remoteMappings"],7);assert(config.remoteMappings[1].legacyGroup);
  remoteMappingLoad(old,5);assert(!remoteMappingReceive(0xc7c000f,2,8).targets);
+ // v9 stores 32-bit shutter masks.
+ rows[0]["targets"]=0x80000001u;remoteMappingLoad(old,9);assert(remoteMappingReceive(0xc7c0001,2,8).targets==0x80000001u);
  listen();clockMs+=30001;remoteMappingCyclic();assert(state()["result"]=="expired");
  listen();EspSysUtil::OTA::getInstance().active=true;remoteMappingCyclic();assert(state()["result"]=="expired");
- printf("PASS: source/group matching, two presses, ownership, per-motor delete, Unicode, 5/80 limits, v6 migration, scoped snapshots, expiry and OTA. Mapping RAM: %zu bytes.\n",sizeof(config.remoteMappings));
+ printf("PASS: source/group matching, two presses, ownership, per-motor delete, 32 shutters, Unicode, 5/80 limits, v6/v9 load, scoped snapshots, expiry and OTA. Mapping RAM: %zu bytes.\n",sizeof(config.remoteMappings));
 }
 '''
 if __name__=='__main__':

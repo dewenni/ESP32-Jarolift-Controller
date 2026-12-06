@@ -1,15 +1,81 @@
 import { For } from "solid-js";
-import { BitmaskInput, CALIBRATION_POINTS, CHANNELS, GROUPS, MaskHelpButton } from "./shared.jsx";
+import {
+  BitmaskInput,
+  CALIBRATION_POINTS,
+  GROUPS,
+  MaskHelpButton,
+  REMOTE_CHANNELS,
+  REMOTES,
+  SHUTTERS,
+} from "./shared.jsx";
 
-// Settings > Device > Shutters: name, learn/unlearn and enable switch per channel.
-// The name is mirrored by data-sync into the control card, the bitmask dialog and
-// the service shutter selection.
+const remoteOptionId = (shutter, remote) => `p12_ch_${shutter}_remote_${remote}`;
+
+// Settings > Device > Remotes: name, 24-bit base serial and device counter per
+// emulated remote. The name is mirrored by data-sync into the remote selection
+// of every shutter row. Serial and counter are locked until "Edit" is pressed.
+export function RemoteSettings() {
+  return (
+    <For each={REMOTES}>
+      {(r) => (
+        <div class="jarolift-remote">
+          <div class="settings-field settings-field--medium">
+            <label for={`cfg_jaro_remote_${r}_name`} data-i18n={`${i18nKey("remote")}++ ${r + 1}`}></label>
+            <input
+              name={`remote${r + 1}`}
+              type="text"
+              id={`cfg_jaro_remote_${r}_name`}
+              data-sync={SHUTTERS.map((s) => remoteOptionId(s, r)).join(",")}
+              maxlength="31"
+              placeholder="name"
+            />
+          </div>
+          <LockedField labelKey={i18nKey("serial_nr")} id={`cfg_jaro_remote_${r}_serial`}>
+            <input
+              name={`serial${r + 1}`}
+              type="text"
+              data-type="hex"
+              data-length="6"
+              id={`cfg_jaro_remote_${r}_serial`}
+              pattern="[0-9a-fA-F]{1,6}"
+              title="Enter up to 6 HEX digits"
+              onBlur={(event) => /^[0-9a-fA-F]{1,6}$/.test(event.currentTarget.value) && formatHex(event.currentTarget)}
+              disabled
+            />
+          </LockedField>
+          <LockedField labelKey={i18nKey("device_counter")} id={`p12_jaro_devcnt_${r}`}>
+            <input name={`devcnt${r + 1}`} type="number" min="0" max="65535" id={`p12_jaro_devcnt_${r}`} disabled />
+          </LockedField>
+        </div>
+      )}
+    </For>
+  );
+}
+
+// Input that stays disabled until its Edit button is pressed (EspWebUI toggleEdit).
+function LockedField(props) {
+  return (
+    <div class="settings-field">
+      <label for={props.id} data-i18n={props.labelKey}></label>
+      <div class="jarolift-locked">
+        {props.children}
+        <button type="button" data-ui-local onClick={(event) => toggleEdit(event.currentTarget, props.id)}>
+          Edit
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Settings > Device > Shutters: name, remote, remote channel, learn/unlearn and
+// enable switch per shutter. The name is mirrored by data-sync into the control
+// card, the bitmask dialog and the service shutter selection.
 export function ChannelSettings() {
   return (
-    <For each={CHANNELS}>
+    <For each={SHUTTERS}>
       {(i) => (
-        <div class="row">
-          <label for={`cfg_jaro_ch_name_${i}`} data-i18n={`${i18nKey("channel")}++ ${i + 1}`}></label>
+        <div class="row jarolift-shutter">
+          <label for={`cfg_jaro_ch_name_${i}`} data-i18n={`${i18nKey("shutter")}++ ${i + 1}`}></label>
           <input
             name={`shutter${i + 1}`}
             type="text"
@@ -17,6 +83,18 @@ export function ChannelSettings() {
             data-sync={`p01_jaro_ch_name_${i}, bitmask_dialog_ch_${i}, p04_shutter_name_${i}`}
             placeholder="name"
           />
+          <select id={`cfg_jaro_ch_remote_${i}`} name={`shutter${i + 1}_remote`} aria-label={`remote ${i + 1}`}>
+            <For each={REMOTES}>
+              {(r) => (
+                <option value={r} id={remoteOptionId(i, r)}>
+                  {`Remote ${r + 1}`}
+                </option>
+              )}
+            </For>
+          </select>
+          <select id={`cfg_jaro_ch_channel_${i}`} name={`shutter${i + 1}_channel`} aria-label={`channel ${i + 1}`}>
+            <For each={REMOTE_CHANNELS}>{(c) => <option value={c}>{`${c + 1}`}</option>}</For>
+          </select>
           <div>
             <button id={`p12_unlearn_${i}`} data-i18n={i18nKey("unlearn")}></button>
           </div>
@@ -74,10 +152,10 @@ export function GroupSettings() {
   );
 }
 
-// Channel picker for every bitmask input (user.js: setupBitmaskDialog).
+// Shutter picker for every bitmask input (user.js: setupBitmaskDialog).
 export function BitmaskDialogChannels() {
   return (
-    <For each={CHANNELS}>
+    <For each={SHUTTERS}>
       {(i) => (
         <div class={`leftright CH${i + 1}`}>
           <label for={`channel-${i}`} id={`bitmask_dialog_ch_${i}`}>
@@ -93,7 +171,7 @@ export function BitmaskDialogChannels() {
 // Shutter selection on the service page.
 export function ServiceShutterOptions() {
   return (
-    <For each={CHANNELS}>
+    <For each={SHUTTERS}>
       {(i) => <option class={`CH${i + 1}`} value={i} id={`p04_shutter_name_${i}`}></option>}
     </For>
   );
@@ -103,7 +181,7 @@ export function ServiceShutterOptions() {
 // by EspWebUI's configuration-to-DOM loader.
 export function CalibrationFields() {
   return (
-    <For each={CHANNELS}>
+    <For each={SHUTTERS}>
       {(ch) => (
         <For each={CALIBRATION_POINTS}>
           {(point) => <input type="hidden" id={`cfg_position_calibration_${ch}_${point}`} />}

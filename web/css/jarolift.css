@@ -68,3 +68,16 @@
   }
   .topMenu > .app-error { grid-column: 1 / -1; max-width: 100%; }
 }
+/* Settings > Remotes: name, serial and counter per remote; wraps on narrow screens. */
+.jarolift-remote {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem 1rem; max-width: 48rem; padding: 0.75rem 0; border-bottom: 1px solid var(--ui-border);
+}
+.jarolift-remote .settings-field > label { margin-bottom: 0.35rem; }
+.jarolift-remote input { margin: 0; }
+.jarolift-locked { display: flex; gap: 0.5rem; align-items: center; }
+.jarolift-locked input { flex: 1 1 auto; min-width: 0; width: 7rem; }
+.jarolift-locked button { margin: 0; width: auto; padding: 0.5rem 0.8rem; }
+/* Settings > Shutters: remote and channel selection next to the name. */
+.jarolift-shutter select { width: auto; margin: 5px 0 0; }

@@ -518,47 +518,23 @@
                 </button>
               </div>
               <br />
-              <label for="cfg_jaro_serial" data-i18n="serial_nr++ (HEX-Format)"></label>
-              <div class="row">
-                <input
-                  name="serial"
-                  type="text"
-                  data-type="hex"
-                  data-length="6"
-                  id="cfg_jaro_serial"
-                  pattern="[0-9a-fA-F]{1,6}"
-                  title="Enter up to 6 HEX digits"
-                  onblur="if (/^[0-9a-fA-F]{1,6}$/.test(this.value)) formatHex(this)"
-                  disabled />
-                <button
-                  id="editBtn"
-                  onclick="toggleEdit(this, 'cfg_jaro_serial')">
-                  Edit
-                </button>
+            </details>
+<details name="settings-device" id="p12_remote_settings">
+              <summary data-i18n="esp_remotes"></summary>
+              <div class="info-box">
+                <div class="info-icon">&#9432;</div>
+                <div class="info-text" data-i18n="info_remotes"></div>
               </div>
               <div class="info-box">
                 <div class="info-icon">&#9432;</div>
                 <div class="info-text" data-i18n="info_serial"></div>
-              </div>
-              <br />
-              <label for="p12_jaro_devcnt">Device Counter</label>
-              <div class="row">
-                <input
-                  name="devcnt"
-                  type="number"
-                  id="p12_jaro_devcnt"
-                  disabled />
-                <button
-                  id="editBtn"
-                  onclick="toggleEdit(this, 'p12_jaro_devcnt')">
-                  Edit
-                </button>
               </div>
               <div class="info-box">
                 <div class="info-icon">&#9432;</div>
                 <div class="info-text" data-i18n="info_devcnt"></div>
               </div>
               <br />
+              <!-- remote rows: web/solid/src/settings.jsx -->
             </details>
 <details name="settings-device" id="p12_channel_settings">
               <summary data-i18n="shutter"></summary>

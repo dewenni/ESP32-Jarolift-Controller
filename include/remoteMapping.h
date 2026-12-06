@@ -7,11 +7,12 @@ constexpr uint8_t REMOTE_MAPPING_NAME_CHARS = 32;
 struct RemoteMapping {
   char name[4 * REMOTE_MAPPING_NAME_CHARS + 1]{};
   uint32_t serial=0;
-  uint16_t sourceMask=0, targets=0;
+  uint16_t sourceMask=0;
+  uint32_t targets=0; // ShutterMask (config.h)
   bool legacyGroup=false;
 };
 struct RemoteMappingMatch {
-  uint16_t targets=0;
+  uint32_t targets=0;
   const char *name=nullptr;
 };
 bool remoteMappingValid(const RemoteMapping &mapping);

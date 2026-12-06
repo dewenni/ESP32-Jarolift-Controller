@@ -126,6 +126,8 @@ void remoteMappingLoad(JsonVariantConst data, int version) {
 }
 void remoteMappingSave(JsonObject root) { root["remoteMappings"].set(mappings.as<JsonVariantConst>()); }
 void jaroCmdReInit() { ++radioInitializations; }
+static unsigned counterRemote = 99, counterValue = 0;
+void jaroCmdSetDevCnt(uint8_t remote, uint16_t value) { counterRemote = remote; counterValue = value; }
 struct WebSocket {
   std::string inputValue;
   unsigned errors = 0;
@@ -141,7 +143,10 @@ CALLBACKS
 void put(const char *path, int version, uint32_t serial) {
   JsonDocument doc;
   doc["version"] = version;
-  doc["jaro"]["serial"] = serial;
+  if (version < 9)
+    doc["jaro"]["serial"] = serial;
+  else
+    doc["jaro"]["remote"][0]["serial"] = serial;
   doc["jaro"]["masterMSB"] = 0x23456789;
   doc["jaro"]["masterLSB"] = 0x87654321;
   doc["jaro"]["learn_mode"] = true;
@@ -156,30 +161,38 @@ void put(const char *path, int version, uint32_t serial) {
 void expectFile(const char *path, int version, uint32_t serial) {
   JsonDocument doc;
   assert(!deserializeJson(doc, LittleFS.files.at(path)));
-  assert(doc["version"] == version && doc["jaro"]["serial"] == serial);
+  const JsonVariantConst stored = version < 9 ? JsonVariantConst(doc["jaro"]["serial"])
+                                              : JsonVariantConst(doc["jaro"]["remote"][0]["serial"]);
+  assert(doc["version"] == version && stored == serial);
 }
 
 void expectMigration(int version, uint32_t oldSerial, uint32_t newSerial) {
   put(configPath, version, oldSerial);
   unsigned renames = LittleFS.renames;
   configLoadFromFile();
-  assert(config.version == 8 && config.jaro.serial == newSerial);
+  assert(config.version == 9 && config.jaro.remote[0].serial == newSerial);
   assert(config.position.reference);
+  // The only remote of older files becomes remote 1; shutters keep its channels.
+  for (uint8_t i = 0; i < MAX_SHUTTERS; ++i)
+    assert(config.jaro.ch_remote[i] == i / 16 && config.jaro.ch_channel[i] == i % 16);
+  for (uint8_t r = 1; r < MAX_REMOTES; ++r)
+    assert(config.jaro.remote[r].serial == 0);
   assert(config.jaro.masterMSB == 0x23456789 && config.jaro.masterLSB == 0x87654321);
   assert(config.jaro.learn_mode && config.jaro.ch_enable[2] && config.jaro.grp_mask[0] == 0x8084);
   assert(mappings[0]["serial"] == 0x01234567 && loadedMappingVersion == version);
-  expectFile(configPath, 8, newSerial);
+  expectFile(configPath, 9, newSerial);
   assert(LittleFS.renames == renames + 1);
   configLoadFromFile();
   configCyclic();
-  assert(config.version == 8 && config.jaro.serial == newSerial);
+  assert(config.version == 9 && config.jaro.remote[0].serial == newSerial);
+  assert(config.jaro.ch_enable[2] && config.jaro.grp_mask[0] == 0x8084);
   assert(LittleFS.renames == renames + 1);
 }
 
 int main() {
   configLoadFromFile(); // Fresh installation with no file.
-  assert(setupMode && config.version == 8 && config.jaro.serial == 0);
-  expectFile(configPath, 8, 0);
+  assert(setupMode && config.version == 9 && config.jaro.remote[0].serial == 0);
+  expectFile(configPath, 9, 0);
   assert(config.position.reference); // Missing field keeps the established reference behavior.
   config.position.reference = false;
   configSaveToFile();
@@ -189,10 +202,41 @@ int main() {
   JsonDocument savedPosition;
   assert(!deserializeJson(savedPosition, LittleFS.files.at(configPath)));
   assert(savedPosition["position"]["reference"] == false);
-  config.jaro.serial = 0xABCDEF;
+  config.jaro.remote[0].serial = 0xABCDEF;
   configCyclic();
   configLoadFromFile();
-  expectFile(configPath, 8, 0xABCDEF);
+  expectFile(configPath, 9, 0xABCDEF);
+
+  // v9 round trip: further remotes, shutter assignment and 32-bit masks.
+  config.jaro.remote[11].serial = 0x000A00;
+  snprintf(config.jaro.remote[11].name, sizeof(config.jaro.remote[11].name), "Buero");
+  config.jaro.ch_enable[31] = true;
+  config.jaro.ch_remote[31] = 11;
+  config.jaro.ch_channel[31] = 15;
+  config.jaro.grp_mask[11] = 0x80000004;
+  config.timer[5].grp_mask = 0x80000001;
+  config.position.calibration[31] = PositionCalibration{{2400, 15800, 28600}, {12200, 26400, 29800}};
+  configCyclic();
+  config.jaro.remote[11] = s_cfg_remote{};
+  config.jaro.ch_remote[31] = config.jaro.ch_channel[31] = 0;
+  config.jaro.grp_mask[11] = config.timer[5].grp_mask = 0;
+  configLoadFromFile();
+  assert(config.jaro.remote[11].serial == 0x000A00 && !strcmp(config.jaro.remote[11].name, "Buero"));
+  assert(config.jaro.ch_enable[31] && config.jaro.ch_remote[31] == 11 && config.jaro.ch_channel[31] == 15);
+  assert(config.jaro.grp_mask[11] == 0x80000004 && config.timer[5].grp_mask == 0x80000001);
+  assert(config.position.calibration[31].valid() && config.jaro.remote[0].serial == 0xABCDEF);
+  {
+    // Invalid assignments in a file keep the default channel of that shutter.
+    JsonDocument doc;
+    assert(!deserializeJson(doc, LittleFS.files.at(configPath)));
+    doc["jaro"]["ch_remote"][31] = 12;
+    doc["jaro"]["ch_channel"][30] = 16;
+    LittleFS.files[configPath].clear();
+    serializeJson(doc, LittleFS.files[configPath]);
+    configLoadFromFile();
+    assert(config.jaro.ch_remote[31] == 1 && config.jaro.ch_channel[31] == 15);
+    assert(config.jaro.ch_remote[30] == 1 && config.jaro.ch_channel[30] == 14);
+  }
 
   expectMigration(0, 0x012345, 0x123450);
   expectMigration(6, 0x0ABCDE, 0xABCDE0);
@@ -209,29 +253,29 @@ int main() {
     put(configPath, 7, 0x012345);
     LittleFS.*failure = true;
     configLoadFromFile();
-    assert(config.version == 8 && config.jaro.serial == 0x123450);
+    assert(config.version == 9 && config.jaro.remote[0].serial == 0x123450);
     expectFile(configPath, 7, 0x012345);
     // Another boot/load reads the old file and applies its migration once.
     configLoadFromFile();
-    assert(config.jaro.serial == 0x123450);
+    assert(config.jaro.remote[0].serial == 0x123450);
     LittleFS.*failure = false;
     configCyclic();
-    expectFile(configPath, 8, 0x123450);
+    expectFile(configPath, 9, 0x123450);
     assert(!LittleFS.files.count(tempPath));
   }
 
   for (const char *path : {tempPath, uploadPath}) {
-    for (int version : {7, 8}) {
+    for (int version : {7, 8, 9}) {
       LittleFS.files[configPath] = "{ interrupted write";
       put(path, version, 0x001234);
       LittleFS.failRename = true;
       configLoadFromFile();
       const uint32_t serial = version == 7 ? 0x012340 : 0x001234;
-      assert(config.version == 8 && config.jaro.serial == serial);
+      assert(config.version == 9 && config.jaro.remote[0].serial == serial);
       expectFile(path, version, 0x001234); // Only valid source survives a failed rename.
       LittleFS.failRename = false;
       configCyclic();
-      expectFile(configPath, 8, serial);
+      expectFile(configPath, 9, serial);
       assert(!LittleFS.files.count(tempPath) && !LittleFS.files.count(uploadPath));
     }
   }
@@ -241,51 +285,66 @@ int main() {
   expectFile(configPath, 7, 0x100000);
   busy = false;
   configCyclic();
-  expectFile(configPath, 8, 0);
+  expectFile(configPath, 9, 0);
 
-  webCallback("cfg_jaro_serial", "abc");
-  assert(config.jaro.serial == 0xABC && radioInitializations == 1);
+  for (uint8_t r = 1; r < MAX_REMOTES; ++r)
+    config.jaro.remote[r].serial = 0;
+  webCallback("cfg_jaro_remote_0_serial", "abc");
+  assert(config.jaro.remote[0].serial == 0xABC && radioInitializations == 1);
   for (const char *bad : {"", "0x123", " 001", "-0001", "+123", "123 ", "1000000", "0000000", "aBcD1g"}) {
-    webCallback("cfg_jaro_serial", bad);
-    assert(config.jaro.serial == 0xABC && radioInitializations == 1 && webUI.inputValue == "000abc");
+    webCallback("cfg_jaro_remote_0_serial", bad);
+    assert(config.jaro.remote[0].serial == 0xABC && radioInitializations == 1 && webUI.inputValue == "000abc");
   }
   assert(webUI.errors == 9);
-  webCallback("cfg_jaro_serial", "fFfFfF");
-  assert(config.jaro.serial == 0xFFFFFF);
-  webCallback("cfg_jaro_serial", "000000");
-  assert(config.jaro.serial == 0 && radioInitializations == 3);
+  // A serial used by another remote is rejected; 000000 marks unused remotes.
+  webCallback("cfg_jaro_remote_11_serial", "000ABC");
+  assert(config.jaro.remote[11].serial == 0 && webUI.errors == 10 && webUI.inputValue == "000000");
+  webCallback("cfg_jaro_remote_11_serial", "000A00");
+  assert(config.jaro.remote[11].serial == 0xA00 && radioInitializations == 2);
+  webCallback("cfg_jaro_remote_11_serial", "000000");
+  webCallback("cfg_jaro_remote_0_serial", "fFfFfF");
+  assert(config.jaro.remote[0].serial == 0xFFFFFF);
+  webCallback("cfg_jaro_remote_0_serial", "000000");
+  assert(config.jaro.remote[0].serial == 0 && config.jaro.remote[11].serial == 0 && radioInitializations == 5);
+  webCallback("cfg_jaro_remote_12_serial", "000123");
+  assert(radioInitializations == 5);
+  webCallback("p12_jaro_devcnt_11", "4711");
+  assert(counterRemote == 11 && counterValue == 4711);
+  webCallback("cfg_jaro_remote_3_name", "Kueche");
+  assert(!strcmp(config.jaro.remote[3].name, "Kueche"));
   configCyclic();
   configLoadFromFile();
-  expectFile(configPath, 8, 0);
+  expectFile(configPath, 9, 0);
+  assert(!strcmp(config.jaro.remote[3].name, "Kueche"));
 
-  webCallback("p04_selected_shutter", "15");
-  for (const char *bad : {"", "16", "256", "-256", "9999999999999999999999999", "1x"}) {
+  webCallback("p04_selected_shutter", "31");
+  for (const char *bad : {"", "32", "256", "-256", "9999999999999999999999999", "1x"}) {
     webCallback("p04_selected_shutter", bad);
-    assert(srvShutter == 15 && webUI.inputValue == "15");
+    assert(srvShutter == 31 && webUI.inputValue == "31");
   }
   webCallback("p04_selected_shutter", "0");
   assert(srvShutter == 0);
-  puts("PASS: actual config migration, import, retries and recovery, zero serial and WebSocket validation.");
+  puts("PASS: actual config migration to v9, remotes round trip, import, retries and recovery, zero serial and WebSocket validation.");
 }
 """
 
 
 def check_browser_input():
-    html = (ROOT / "web/html/12_settings.html").read_text()
-    field = re.search(r'<input\b[^>]*\bid="cfg_jaro_serial"[^>]*>', html).group()
+    source = (ROOT / "web/solid/src/settings.jsx").read_text(encoding="utf-8")
+    field = re.search(r'<input\b(?:(?!/>).)*\bid=\{`cfg_jaro_remote_\$\{r\}_serial`\}(?:(?!/>).)*/>', source, re.S).group()
     assert 'data-length="6"' in field and 'pattern="[0-9a-fA-F]{1,6}"' in field
-    assert not re.search(r'\b(oninput|maxlength)=', field)
-    handler = re.search(r'\bonblur="([^"]*)"', field).group(1)
+    assert not re.search(r'\b(onInput|maxlength)=', field)
+    handler = re.search(r'\bonBlur=\{(.*?)\}\n', field).group(1)
     subprocess.run(["node", "-e", r"""
       const assert = require("node:assert/strict");
-      const onBlur = new Function("formatHex", process.argv[1]);
+      const onBlur = new Function("formatHex", "return " + process.argv[1]);
       function exercise(value, accepted) {
         const input = { value };
         let formatted = false;
-        onBlur.call(input, field => {
+        onBlur(field => {
           formatted = true;
           field.value = field.value.padStart(6, "0").toLowerCase();
-        });
+        })({ currentTarget: input });
         assert.equal(formatted, accepted);
         assert.equal(input.value, accepted ? value.padStart(6, "0").toLowerCase() : value);
       }
@@ -301,8 +360,8 @@ def main():
     check_browser_input()
     source = (ROOT / "src/webUIcallback.cpp").read_text()
     callbacks = []
-    for element in ("cfg_jaro_serial", "p04_selected_shutter"):
-        start = source.index(f'  if (strcmp(elementId, "{element}") == 0) {{')
+    for start_text in ("  // Remotes 1-MAX_REMOTES", '  if (strcmp(elementId, "p04_selected_shutter") == 0) {'):
+        start = source.index(start_text)
         stop = source.index("\n  }", start) + len("\n  }")
         callbacks.append(source[start:stop])
 

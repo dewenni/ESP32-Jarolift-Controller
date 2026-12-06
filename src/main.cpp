@@ -120,7 +120,7 @@ void setup() {
 
   // Setup OTA
   ArduinoOTA.onStart([]() {
-    shutterPositionManual(0xffff);
+    shutterPositionManual(ALL_SHUTTERS);
     ESP_LOGI(TAG, "OTA-started");
     wdt.disable(); // disable watchdog timer
     ota.setActive(true);

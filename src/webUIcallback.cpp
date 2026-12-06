@@ -24,7 +24,7 @@ void webCallback(const char *elementId, const char *value) {
   if (strcmp(elementId, "p04_position_cmd") == 0) {shutterPositionWebCommand(value); return;}
   if (strcmp(elementId, "cfg_position_enable") == 0) {
     config.position.enable = EspStrUtil::stringToBool(value);
-    if (!config.position.enable) shutterPositionManual(0xffff);
+    if (!config.position.enable) shutterPositionManual(ALL_SHUTTERS);
     return;
   }
 
@@ -272,30 +272,51 @@ void webCallback(const char *elementId, const char *value) {
     config.jaro.masterLSB = strtoul(value, NULL, 16);
     jaroCmdReInit();
   }
-  if (strcmp(elementId, "cfg_jaro_serial") == 0) {
-    const size_t digits = strspn(value, "0123456789abcdefABCDEF");
-    if (digits == 0 || digits > 6 || value[digits] != '\0') {
-      char serial[7];
-      snprintf(serial, sizeof(serial), "%06lx", (unsigned long)(config.jaro.serial & 0x00FFFFFFUL));
-      webUI.wsUpdateWebText(elementId, serial, true);
-      webUI.wsShowInfoMsg(WEB_TXT::SERIAL_INVALID[config.lang]);
-      return;
+  // Remotes 1-MAX_REMOTES: name, base serial, device counter
+  for (int r = 0; r < MAX_REMOTES; r++) {
+    char nameId[32];
+    char serialId[32];
+    char devCntId[32];
+    snprintf(nameId, sizeof(nameId), "cfg_jaro_remote_%d_name", r);
+    snprintf(serialId, sizeof(serialId), "cfg_jaro_remote_%d_serial", r);
+    snprintf(devCntId, sizeof(devCntId), "p12_jaro_devcnt_%d", r);
+
+    if (strcmp(elementId, nameId) == 0) {
+      snprintf(config.jaro.remote[r].name, sizeof(config.jaro.remote[r].name), "%s", value);
     }
-    config.jaro.serial = strtoul(value, nullptr, 16);
-    jaroCmdReInit();
+    if (strcmp(elementId, serialId) == 0) {
+      const size_t digits = strspn(value, "0123456789abcdefABCDEF");
+      const uint32_t serial = strtoul(value, nullptr, 16);
+      // Two remotes with one serial would invalidate each other's counters.
+      bool duplicate = false;
+      for (int other = 0; other < MAX_REMOTES; other++)
+        if (other != r && serial != 0 && config.jaro.remote[other].serial == serial)
+          duplicate = true;
+      if (digits == 0 || digits > 6 || value[digits] != '\0' || duplicate) {
+        char current[7];
+        snprintf(current, sizeof(current), "%06lx", (unsigned long)(config.jaro.remote[r].serial & 0x00FFFFFFUL));
+        webUI.wsUpdateWebText(elementId, current, true);
+        webUI.wsShowInfoMsg(WEB_TXT::SERIAL_INVALID[config.lang]);
+        return;
+      }
+      config.jaro.remote[r].serial = serial;
+      jaroCmdReInit();
+    }
+    if (strcmp(elementId, devCntId) == 0) {
+      jaroCmdSetDevCnt(r, strtoul(value, NULL, 10));
+    }
   }
   if (strcmp(elementId, "cfg_jaro_learn_mode") == 0) {
     config.jaro.learn_mode = EspStrUtil::stringToBool(value);
     jaroCmdReInit();
   }
-  if (strcmp(elementId, "p12_jaro_devcnt") == 0) {
-    jaroCmdSetDevCnt(strtoul(value, NULL, 10));
-  }
 
-  // Shutter 1-16
-  for (int i = 0; i < 16; i++) {
+  // Shutter 1-MAX_SHUTTERS
+  for (int i = 0; i < MAX_SHUTTERS; i++) {
     char enableId[32];
     char nameId[32];
+    char remoteId[32];
+    char channelId[32];
     char learnId[32];
     char unlearnId[32];
     char cmdUpId[32];
@@ -305,6 +326,8 @@ void webCallback(const char *elementId, const char *value) {
 
     snprintf(enableId, sizeof(enableId), "cfg_jaro_ch_enable_%d", i);
     snprintf(nameId, sizeof(nameId), "cfg_jaro_ch_name_%d", i);
+    snprintf(remoteId, sizeof(remoteId), "cfg_jaro_ch_remote_%d", i);
+    snprintf(channelId, sizeof(channelId), "cfg_jaro_ch_channel_%d", i);
     snprintf(unlearnId, sizeof(unlearnId), "p12_unlearn_%d", i);
     snprintf(learnId, sizeof(learnId), "p12_learn_%d", i);
 
@@ -318,6 +341,14 @@ void webCallback(const char *elementId, const char *value) {
     }
     if (strcmp(elementId, nameId) == 0) {
       snprintf(config.jaro.ch_name[i], sizeof(config.jaro.ch_name[i]), "%s", value);
+    }
+    if (strcmp(elementId, remoteId) == 0 || strcmp(elementId, channelId) == 0) {
+      const unsigned long number = strtoul(value, NULL, 10);
+      const bool remote = strcmp(elementId, remoteId) == 0;
+      if (number < (remote ? MAX_REMOTES : REMOTE_CHANNELS)) {
+        shutterPositionManual(shutterBit(i));
+        (remote ? config.jaro.ch_remote[i] : config.jaro.ch_channel[i]) = number;
+      }
     }
     if (strcmp(elementId, unlearnId) == 0) {
       jaroCmd(CMD_UNLEARN, i);
@@ -351,8 +382,8 @@ void webCallback(const char *elementId, const char *value) {
     }
   }
 
-  // group 1-6
-  for (int i = 0; i < 6; i++) {
+  // group 1-MAX_GROUPS
+  for (int i = 0; i < MAX_GROUPS; i++) {
     char enableId[32];
     char nameId[32];
     char maskId[32];
@@ -488,7 +519,7 @@ void webCallback(const char *elementId, const char *value) {
   if (strcmp(elementId, "p04_selected_shutter") == 0) {
     char *end;
     const long channel = strtol(value, &end, 10);
-    if (value[0] < '0' || value[0] > '9' || *end != '\0' || channel >= 16) {
+    if (value[0] < '0' || value[0] > '9' || *end != '\0' || channel >= MAX_SHUTTERS) {
       webUI.wsUpdateWebText(elementId, static_cast<long>(srvShutter), true);
       return;
     }
@@ -540,7 +571,7 @@ void webCallback(const char *elementId, const char *value) {
 
   // Restart (and save)
   if (strcmp(elementId, "restartAction") == 0) {
-    shutterPositionManual(0xffff);
+    shutterPositionManual(ALL_SHUTTERS);
     EspSysUtil::RestartReason::saveLocal("webUI command");
     configSaveToFile();
     delay(1000);

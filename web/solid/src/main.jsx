@@ -6,6 +6,7 @@ import {
   CalibrationFields,
   ChannelSettings,
   GroupSettings,
+  RemoteSettings,
   ServiceShutterOptions,
 } from "./settings.jsx";
 
@@ -19,6 +20,7 @@ const mounts = {
   p02_group_grid: GroupCards,
   "timers-container": TimerCards,
   p04_selected_shutter: ServiceShutterOptions,
+  p12_remote_settings: RemoteSettings,
   p12_channel_settings: ChannelSettings,
   p12_group_settings: GroupSettings,
   bitmask_dialog_channels: BitmaskDialogChannels,

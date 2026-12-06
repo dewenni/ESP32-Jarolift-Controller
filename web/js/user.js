@@ -155,6 +155,9 @@ function closeGrpMaskHelp() {
   }
 }
 
+// Shutter masks: MAX_SHUTTERS in include/config.h.
+const MASK_BITS = 32;
+
 function setupBitmaskDialog() {
   const bitmaskDialog = document.getElementById("bitmask_dialog");
   const applyButton = document.getElementById("apply_bitmask");
@@ -167,29 +170,29 @@ function setupBitmaskDialog() {
     input.addEventListener("click", () => {
       currentInput = input;
 
-      // Parse the bitmask as a mutable variable
-      let bitmask = parseInt(input.value || "0", 2);
+      // Parse the bitmask as a mutable variable (32 shutters, unsigned)
+      let bitmask = parseInt(input.value || "0", 2) >>> 0;
 
       // Set checkboxes based on actual bitmask
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < MASK_BITS; i++) {
         const checkbox = document.getElementById(`channel-${i}`);
         if (checkbox) {
           // Check the visibility of the checkbox
           const isVisible = checkbox.parentElement.style.display !== "none";
 
           // Set checkbox state only if visible
-          checkbox.checked = isVisible && (bitmask & (1 << i)) !== 0;
+          checkbox.checked = isVisible && ((bitmask >>> i) & 1) === 1;
 
           // Clear bit if the checkbox is not visible
           if (!isVisible) {
-            bitmask &= ~(1 << i);
+            bitmask = (bitmask & ~(1 << i)) >>> 0;
           }
         }
       }
 
       // Safely update the input value with the sanitized bitmask
       if (currentInput && !Object.isFrozen(currentInput)) {
-        currentInput.value = bitmask.toString(2).padStart(16, "0");
+        currentInput.value = bitmask.toString(2).padStart(MASK_BITS, "0");
       }
 
       bitmaskDialog.showModal();
@@ -199,15 +202,15 @@ function setupBitmaskDialog() {
   // apply checkboxes and close the dialog
   applyButton.addEventListener("click", () => {
     let bitmask = 0;
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < MASK_BITS; i++) {
       const checkbox = document.getElementById(`channel-${i}`);
       if (checkbox && checkbox.checked) {
-        bitmask |= 1 << i;
+        bitmask = (bitmask | (1 << i)) >>> 0;
       }
     }
 
     if (currentInput) {
-      currentInput.value = bitmask.toString(2).padStart(16, "0");
+      currentInput.value = bitmask.toString(2).padStart(MASK_BITS, "0");
     }
 
     bitmaskDialog.close();
@@ -241,7 +244,7 @@ async function loadSimulatedData() {
     window.dispatchEvent(new CustomEvent("webui:message", { detail: {
       type: "shutterPosition", enabled: !!demoConfig.position?.enable,
       notice: "", moving: -1, phase: 0, target: 0, remaining: 0, queue: [],
-      channels: Array.from({length: 16}, (_, i) => [
+      channels: Array.from({length: MASK_BITS}, (_, i) => [
         !!demoConfig.jaro.ch_enable[i] && calibration[i]?.length === 6 && calibration[i].every(t => t > 0), -1
       ]),
       cal: {phase: 0, channel: 0, mark: 0, token: 0, elapsed: 0, times: []}

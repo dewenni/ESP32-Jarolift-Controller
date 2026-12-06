@@ -8,7 +8,7 @@ from host_helpers import ROOT
 
 LIB = ROOT / "lib/JaroliftController"
 METHODS = (
-    "JaroliftController", "~JaroliftController", "setBaseSerial", "getSerial",
+    "JaroliftController", "~JaroliftController", "setBaseSerial", "selectRemote", "getSerial",
     "setChannelSerial", "setKeys", "setGPIO", "txAddLevel", "radioTxFrame", "radioTxGroupH",
     "radioTx", "generateKey", "generateEncrypted", "cmdChannel", "cmdGroup",
     "cmdLearn", "cmdUnlearn", "cmdSetEndPointUp", "cmdDeleteEndPointUp",
@@ -67,7 +67,7 @@ JaroliftController *JaroliftController::instance_ = nullptr;
 void JaroliftController::initRmt() { rmtOK_ = true; }
 void JaroliftController::enterTx() {}
 void JaroliftController::enterRx() {}
-uint16_t JaroliftController::getDeviceCounter() { return counter; }
+uint16_t JaroliftController::getDeviceCounter(uint8_t) { return counter; }
 void JaroliftController::updateDeviceCounter(bool increment) { counter += increment; }
 
 void checkFrame(const JaroliftController &radio, uint32_t legacySerial, uint16_t mask, uint8_t function) {
@@ -133,6 +133,21 @@ int main() {
   assert(radio.getSerial(0) == 0xFFFFFF0 && radio.getSerial(15) == 0xFFFFFFF);
   radio.setBaseSerial(0);
   assert(radio.getSerial(0) == 0);
+
+  // Further remotes: own base serial and counter slot. A FHEM SD_Keeloq
+  // Serial_send ending in 00 is used unchanged as the base serial.
+  radio.selectRemote(4, 0x000A00);
+  assert(radio.counterSlot_ == 4);
+  for (uint8_t channel = 0; channel < 16; ++channel) {
+    const uint32_t fhemDeviceKey = (0x000A00u << 4) | channel;
+    counter = testCounter;
+    radio.cmdChannel(JaroliftController::CMD_DOWN, channel);
+    checkFrame(radio, fhemDeviceKey, uint16_t(1) << channel, 2);
+  }
+  counter = testCounter;
+  radio.cmdGroup(JaroliftController::CMD_UP, 0x0003);
+  checkFrame(radio, 0x000A00u << 4, 0x0003, 8);
+  radio.selectRemote(0, 0);
   const unsigned before = writes;
   const uint8_t invalidChannels[] = {16, 255};
   for (uint8_t bad : invalidChannels) {
@@ -146,7 +161,7 @@ int main() {
     radio.cmdDeleteEndPointDown(bad);
     assert(writes == before && !radio.lastTxOK() && counter == testCounter + 1);
   }
-  puts("PASS: all 16 TX serials, keys, discriminators, legacy-compatible command frames and invalid channels.");
+  puts("PASS: all 16 TX serials, keys, discriminators, legacy-compatible and FHEM-compatible command frames, remote selection and invalid channels.");
 }
 """
 

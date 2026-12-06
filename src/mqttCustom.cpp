@@ -11,7 +11,7 @@
 static const char *TAG = "MQTT";
 static bool bootUpMsgDone = false;
 static char haStatusTopic[128];
-static uint16_t discoveryPositionMask=0;
+static ShutterMask discoveryPositionMask=0;
 static bool discoveryPending=true;
 
 void mqttCustomConnected() {
@@ -29,8 +29,8 @@ void mqttCustomConnected() {
 
 void mqttCustomCyclic() {
   if(mqttIsConnected() && config.mqtt.ha_enable && !EspSysUtil::OTA::getInstance().isActive()) {
-    uint16_t mask=0;
-    for(uint8_t ch=0;ch<16;++ch) if(shutterPositionReady(ch)) mask|=uint16_t(1)<<ch;
+    ShutterMask mask=0;
+    for(uint8_t ch=0;ch<MAX_SHUTTERS;++ch) if(shutterPositionReady(ch)) mask|=shutterBit(ch);
     if(discoveryPending || mask!=discoveryPositionMask) {
       mqttDiscoverySetup(false);
       shutterPositionPublish();
@@ -62,7 +62,7 @@ int checkJaroCmd(const char *topicCopy, const char *cmpTopic, int maxChannel) {
   return -1;
 }
 
-uint16_t parseMask(const char *payload) {
+ShutterMask parseMask(const char *payload) {
   char buffer[64];
   int idx = 0;
 
@@ -79,15 +79,15 @@ uint16_t parseMask(const char *payload) {
   // "0x" => hexadecimal
   if (strncmp(buffer, "0x", 2) == 0) {
     // strtol parses the substring after "0x" in base 16
-    return (uint16_t)strtol(buffer + 2, NULL, 16);
+    return (ShutterMask)strtoul(buffer + 2, NULL, 16);
   }
   // "0b" => binary
   else if (strncmp(buffer, "0b", 2) == 0) {
-    return (uint16_t)strtol(buffer + 2, NULL, 2);
+    return (ShutterMask)strtoul(buffer + 2, NULL, 2);
   }
   // otherwise => decimal
   else {
-    return (uint16_t)strtol(buffer, NULL, 10);
+    return (ShutterMask)strtoul(buffer, NULL, 10);
   }
 }
 
@@ -106,10 +106,10 @@ void processMqttMessage(const s_MqttMessage &message) {
   // }
 
   const char *shutterTopic = addTopic("/cmd/shutter/");
-  int channel = checkJaroCmd(msgCpy.topic, shutterTopic, 16);
+  int channel = checkJaroCmd(msgCpy.topic, shutterTopic, MAX_SHUTTERS);
   const char *groupTopic = addTopic("/cmd/group/");
-  int group = checkJaroCmd(msgCpy.topic, groupTopic, 6);
-  const int positionChannel=checkJaroCmd(msgCpy.topic,addTopic("/cmd/position/"),16);
+  int group = checkJaroCmd(msgCpy.topic, groupTopic, MAX_GROUPS);
+  const int positionChannel=checkJaroCmd(msgCpy.topic,addTopic("/cmd/position/"),MAX_SHUTTERS);
 
   ESP_LOGD(TAG, "channel: %i", channel);
   ESP_LOGD(TAG, "group: %i", group);
@@ -140,7 +140,7 @@ void processMqttMessage(const s_MqttMessage &message) {
     }
     // Shutter commands
   } else if (channel != -1) {
-    if (channel >= 1 && channel <= 16) {
+    if (channel >= 1 && channel <= MAX_SHUTTERS) {
       if (strcasecmp(msgCpy.payload, "UP") == 0 || strcasecmp(msgCpy.payload, "OPEN") == 0 || strcmp(msgCpy.payload, "0") == 0) {
         jaroCmd(CMD_UP, channel - 1);
       } else if (strcasecmp(msgCpy.payload, "DOWN") == 0 || strcasecmp(msgCpy.payload, "CLOSE") == 0 || strcmp(msgCpy.payload, "1") == 0) {
@@ -161,7 +161,7 @@ void processMqttMessage(const s_MqttMessage &message) {
     }
     // Group commands
   } else if (group != -1) {
-    if (group >= 1 && group <= 6) {
+    if (group >= 1 && group <= MAX_GROUPS) {
       if (strcasecmp(msgCpy.payload, "UP") == 0 || strcasecmp(msgCpy.payload, "OPEN") == 0 || strcmp(msgCpy.payload, "0") == 0) {
         jaroCmd(CMD_GRP_UP, config.jaro.grp_mask[group - 1]);
       } else if (strcasecmp(msgCpy.payload, "DOWN") == 0 || strcasecmp(msgCpy.payload, "CLOSE") == 0 || strcmp(msgCpy.payload, "1") == 0) {

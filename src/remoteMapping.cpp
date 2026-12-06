@@ -24,7 +24,7 @@ int find(uint32_t serial,uint16_t mask) {
 }
 uint8_t countFor(uint8_t ch) {
   uint8_t count=0;
-  for(const auto &m:config.remoteMappings)if(remoteMappingValid(m) && (m.targets & (uint16_t(1)<<ch)))++count;
+  for(const auto &m:config.remoteMappings)if(remoteMappingValid(m) && (m.targets & shutterBit(ch)))++count;
   return count;
 }
 // Validate UTF-8, counting Unicode code points rather than storage bytes.
@@ -58,7 +58,7 @@ void snapshot(uint8_t ch,uint32_t reply=0,const char *result="",const char *erro
   // Send only the selected motor's associations, never the complete 80-row array.
   for(uint8_t i=0;i<REMOTE_MAPPING_LIMIT;++i) {
     const auto &m=config.remoteMappings[i];
-    if(!remoteMappingValid(m) || !(m.targets & (uint16_t(1)<<ch)))continue;
+    if(!remoteMappingValid(m) || !(m.targets & shutterBit(ch)))continue;
     auto row=rows.add<JsonObject>();row["id"]=i;row["name"]=m.name;row["serial"]=m.serial;
     row["mask"]=m.sourceMask;row["targets"]=m.targets;row["legacy"]=m.legacyGroup;
   }
@@ -98,7 +98,7 @@ RemoteMappingMatch remoteMappingReceive(uint32_t serial,uint16_t mask,uint8_t co
 }
 void remoteMappingWebCommand(const char *payload) {
   expire();JsonDocument req;
-  if(deserializeJson(req,payload) || !req.is<JsonObject>() || !req["channel"].is<unsigned int>() || req["channel"].as<unsigned int>()>=16)return;
+  if(deserializeJson(req,payload) || !req.is<JsonObject>() || !req["channel"].is<unsigned int>() || req["channel"].as<unsigned int>()>=MAX_SHUTTERS)return;
   const uint8_t ch=req["channel"];const char *action=req["a"]|"";
   const uint32_t token=req["token"]|uint32_t(0);
   if(!strcmp(action,"status")){snapshot(ch,token);return;}
@@ -113,8 +113,8 @@ void remoteMappingWebCommand(const char *payload) {
   if(!strcmp(action,"delete")) {
     if(!req["id"].is<unsigned int>() || req["id"].as<unsigned int>()>=REMOTE_MAPPING_LIMIT){snapshot(ch,token,"rejected","invalid");return;}
     auto &m=config.remoteMappings[req["id"].as<unsigned int>()];
-    if(!remoteMappingValid(m) || !(m.targets & (uint16_t(1)<<ch)) || req["serial"].as<uint32_t>()!=m.serial || req["mask"].as<uint16_t>()!=m.sourceMask){snapshot(ch,token,"rejected","invalid");return;}
-    m.targets&=~(uint16_t(1)<<ch);if(!m.targets)m=RemoteMapping{};
+    if(!remoteMappingValid(m) || !(m.targets & shutterBit(ch)) || req["serial"].as<uint32_t>()!=m.serial || req["mask"].as<uint16_t>()!=m.sourceMask){snapshot(ch,token,"rejected","invalid");return;}
+    m.targets&=~shutterBit(ch);if(!m.targets)m=RemoteMapping{};
     remoteMappingReset();snapshot(ch,token,"deleted");return;
   }
   if(!strcmp(action,"save")) {
@@ -123,11 +123,11 @@ void remoteMappingWebCommand(const char *payload) {
     if(!validName(name)){snapshot(ch,token,"rejected","invalid");return;}
     if(!config.jaro.ch_enable[ch]){snapshot(ch,token,"rejected","targets");return;}
     int id=find(capture.serial,capture.mask);
-    if((id<0 || !(config.remoteMappings[id].targets & (uint16_t(1)<<ch))) && countFor(ch)>=REMOTE_MAPPING_PER_SHUTTER){snapshot(ch,token,"rejected","motor_full");return;}
+    if((id<0 || !(config.remoteMappings[id].targets & shutterBit(ch))) && countFor(ch)>=REMOTE_MAPPING_PER_SHUTTER){snapshot(ch,token,"rejected","motor_full");return;}
     if(id<0)for(uint8_t i=0;i<REMOTE_MAPPING_LIMIT;++i)if(!remoteMappingValid(config.remoteMappings[i])){id=i;break;}
     if(id<0){snapshot(ch,token,"rejected","full");return;}
     auto &m=config.remoteMappings[id];snprintf(m.name,sizeof(m.name),"%s",name);
-    m.serial=capture.serial;m.sourceMask=capture.mask;m.targets|=uint16_t(1)<<ch;m.legacyGroup=false;
+    m.serial=capture.serial;m.sourceMask=capture.mask;m.targets|=shutterBit(ch);m.legacyGroup=false;
     remoteMappingReset();snapshot(ch,token,"saved");
   }
 }
@@ -147,7 +147,7 @@ void remoteMappingLoad(JsonVariantConst entries,int version) {
     if(count>=REMOTE_MAPPING_LIMIT)break;
     if(!row["serial"].is<uint32_t>() || row["serial"].as<uint32_t>()>0x0fffffff ||
        !row["sourceMask"].is<unsigned int>() || row["sourceMask"].as<unsigned int>()>65535 ||
-       !row["targets"].is<unsigned int>() || row["targets"].as<unsigned int>()>65535)continue;
+       !row["targets"].is<uint32_t>())continue;
     RemoteMapping m;const char *name=row["name"]|"";
     // v6 allowed longer names. Keep the first 32 complete UTF-8 code points.
     char migrated[sizeof(RemoteMapping::name)];

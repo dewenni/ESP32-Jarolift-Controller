@@ -54,11 +54,11 @@ Die Kommunikation und Steuerung der Geräte erfolgt über MQTT, ein leichtgewich
 - **HomeAssistant-Integration:**  
 Automatische Geräteerkennung in HomeAssistant durch MQTT Auto Discovery für nahtlose Integration.
 
-- **Unterstützung für bis zu 16 Rollläden:**  
-Steuern von bis zu 16 Rollläden, die alle über die WebUI und MQTT verwaltet werden.
+- **Unterstützung für bis zu 32 Rollläden an bis zu 12 emulierten Fernbedienungen:**  
+Jede emulierte Fernbedienung hat eine eigene Basisseriennummer und einen eigenen Gerätezähler und sendet auf bis zu 16 Kanälen. Jeder Rollladen wird einem Kanal einer Fernbedienung zugeordnet und über die WebUI und MQTT verwaltet.
 
-- **Unterstützung für bis zu 6 Rollladengruppen:**  
-Definiere bis zu 6 Rollladengruppen, um mehrere Rollläden auf einmal zu steuern
+- **Unterstützung für bis zu 12 Rollladengruppen:**  
+Definiere bis zu 12 Rollladengruppen, um mehrere Rollläden auf einmal zu steuern, auch über verschiedene Fernbedienungen hinweg
 
 - **Timer Funktion**  
 für Stand-Alone Anwendung auch mit integrierter Timer Funktion mit fester Uhrzeit, Sonnenaufgang oder Sonnenuntergang als Auslöser.
@@ -104,8 +104,10 @@ Die Homepage des Projekts ist hier: [Project Home](http://www.bastelbudenbuben.d
   - [Konfiguration](#konfiguration)
   - [Konfiguration importieren und exportieren](#konfiguration-importieren-und-exportieren)
     - [Migration der Basisseriennummer](#migration-der-basisseriennummer)
+    - [Mehrere Fernbedienungen (Konfigurationsversion 9)](#mehrere-fernbedienungen-konfigurationsversion-9)
   - [Anlernen von Rolläden](#anlernen-von-rolläden)
   - [Migration](#migration)
+    - [Migration von FHEM (SIGNALduino / SD_Keeloq)](#migration-von-fhem-signalduino--sd_keeloq)
 - [WebUI](#webui)
   - [Kanäle](#kanäle)
   - [Gruppen](#gruppen)
@@ -298,7 +300,7 @@ Die Einstellungen sind in fünf Kategorien gegliedert. Innerhalb einer Kategorie
 | **Allgemein** | Sprache, NTP-Server/Zeitzone und geografische Lage. Breiten- und Längengrad werden für Timer mit Sonnenaufgang/Sonnenuntergang benötigt. |
 | **Netzwerk** | WLAN-Zugangsdaten, optional fester Accesspoint (BSSID), IP-Konfiguration und Ethernet/W5500 einschließlich der SPI-GPIOs. |
 | **Integrationen** | MQTT-Broker/Topic/Zugangsdaten, Home-Assistant-Discovery und homee. Home-Assistant-Discovery setzt eingerichtetes und aktiviertes MQTT voraus. |
-| **Gerät** | Globaler Schalter für die Positionssteuerung, JAROLIFT-Protokolleinstellungen, Rollläden, Gruppen und GPIO-Zuweisung. Hier werden unter anderem Controller-Seriennummer/Masterkeys, Gerätezähler und Anlernmethode eingestellt, Rollläden aktiviert und benannt, Motoren angelernt sowie Gruppen definiert. |
+| **Gerät** | Globaler Schalter für die Positionssteuerung, JAROLIFT-Protokolleinstellungen, Rollläden, Gruppen und GPIO-Zuweisung. Hier werden unter anderem Masterkeys und Anlernmethode, unter **ESP-Fernbedienungen** Basisseriennummer und Gerätezähler je emulierter Fernbedienung eingestellt, Rollläden aktiviert, benannt und einer Fernbedienung und einem Kanal zugeordnet, Motoren angelernt sowie Gruppen definiert. |
 | **Zugriff & Wartung** | Optionale WebUI-Authentifizierung und das separate Service-Passwort mit dem Telnet-Schalter. Siehe [Zugänge und Passwörter](#zugänge-und-passwörter). |
 
 Für WLAN gibt es getrennte Suchbuttons für **SSID** und **Accesspoint/BSSID**. Ein gefundenes Netz beziehungsweise einen Accesspoint im Dialog auswählen; versteckte SSIDs lassen sich weiterhin manuell eingeben. Eine leere BSSID erlaubt die automatische Accesspoint-Auswahl. Mit fester BSSID wird nur dieser Accesspoint verwendet. Bei Änderung der SSID wird die bisherige BSSID zurückgesetzt.
@@ -330,6 +332,12 @@ Zum Ausgleich rechnet die Firmware die gespeicherte Basisseriennummer einmal pro
 Bei Installationen mit v2.0.0 oder v2.0.1 sowie bei Installationen vor v2.0.0 mit einer Basisseriennummer bis `0FFFFF` bleibt die Funkidentität aller 16 Kanäle erhalten. Bereits angelernte Motoren müssen in diesen Fällen nicht erneut angelernt werden.
 
 Bei Installationen vor v2.0.0 mit einer Basisseriennummer über `0FFFFF` kann erneutes Anlernen erforderlich sein, weil die alte Firmware abweichende Schlüssel oder falsche Befehle erzeugen konnte. Die Warnung richtet sich allein nach der gespeicherten Basisseriennummer und erscheint deshalb bei der Migration einer Basisseriennummer über dieser Grenze auch für Installationen mit v2.0.0 oder v2.0.1.
+
+### Mehrere Fernbedienungen (Konfigurationsversion 9)
+
+Der Controller emuliert bis zu 12 Fernbedienungen. Jede hat einen eigenen Namen, eine sechsstellige Basisseriennummer und einen eigenen Gerätezähler (**Einstellungen → Gerät → ESP-Fernbedienungen**). Jeder Rollladen wird einer Fernbedienung und einem ihrer 16 Kanäle zugeordnet. Zwei Fernbedienungen dürfen nicht dieselbe Basisseriennummer verwenden; eine Fernbedienung mit `000000` ist unbenutzt.
+
+Beim Laden einer Konfiguration mit `config.version<9` wird die bisherige Basisseriennummer zu Fernbedienung 1, ihr Gerätezähler bleibt erhalten. Rollläden 1-16 bleiben auf Fernbedienung 1, Kanäle 1-16. Bestehende Anlernungen und die Nummerierung in MQTT/Home Assistant bleiben dadurch unverändert. Gruppen und Timer dürfen Rollläden verschiedener Fernbedienungen enthalten; der Controller sendet je Fernbedienung ein eigenes Gruppentelegramm. Firmware vor Version 9 kann die neue Fernbedienungsliste nicht lesen: vor einem Downgrade eine vor dem Update exportierte `config.json` wiederherstellen.
 
 **Downgrade oder OTA-Rollback.** Bei einer Rückkehr von v2.0.2 (`config.version=8`) auf eine ältere Firmware zuerst die ältere Firmware starten lassen. Dann die vor dem Update gesicherte `config.json` wiederherstellen und den Controller vor der nächsten Rollladenbedienung neu starten. Den aktuellen Gerätezähler des Senders beibehalten. Er liegt separat im Flash. Bei einem geplanten Downgrade den Zählerstand unmittelbar vor dem Firmwarewechsel notieren und nach dem Wiederherstellen der Konfiguration prüfen.
 
@@ -370,17 +378,29 @@ Den ESP32 mit den zur CC1101-Verdrahtung passenden GPIO-Einstellungen einrichten
 
 ### Die richtige Seriennummer ermitteln
 
-Nach dem Update die auf dem **alten Jarolift_MQTT-Controller** eingestellte Basisseriennummer am ESP32 unter **Einstellungen → Gerät → JAROLIFT** manuell eintragen. Bis zu sechs Hex-Ziffern ohne `0x` verwenden, zum Beispiel `12DEAF`. Die automatische Umrechnung beim Update erhält die zuvor vom ESP32 verwendeten Funkseriennummern. Die Übernahme der Jarolift_MQTT-Funkidentität erfordert diesen manuellen Schritt. Siehe [Migration der Basisseriennummer](#migration-der-basisseriennummer).
+Nach dem Update die auf dem **alten Jarolift_MQTT-Controller** eingestellte Basisseriennummer am ESP32 bei Fernbedienung 1 unter **Einstellungen → Gerät → ESP-Fernbedienungen** manuell eintragen. Bis zu sechs Hex-Ziffern ohne `0x` verwenden, zum Beispiel `12DEAF`. Die automatische Umrechnung beim Update erhält die zuvor vom ESP32 verwendeten Funkseriennummern. Die Übernahme der Jarolift_MQTT-Funkidentität erfordert diesen manuellen Schritt. Siehe [Migration der Basisseriennummer](#migration-der-basisseriennummer).
 
 Falls sich die alte Basisseriennummer nicht ablesen lässt, am alten Controller einen einzelnen AUF-Befehl für **Kanal 0** auslösen und die vollständige Funkseriennummer im Logbuch des ESP32 ablesen. `0x` und die letzte Hex-Ziffer entfernen (bei Kanal 0 die `0`). Dann die führenden Nullen so anpassen, dass sechs Hex-Ziffern übrig bleiben. Bei der empfangenen Seriennummer `0x012DEAF0` lautet die einzutragende Basisseriennummer `12DEAF`.
 
 ### Den richtigen Gerätezähler finden
 
-Nach dem letzten Befehl des alten Controllers dessen aktuellen Gerätezähler auf der **System**-Seite seiner WebUI ablesen. Anschließend den alten Controller ausschalten, damit nur der ESP32 mit dieser Funkidentität sendet. Den abgelesenen Wert unverändert unter **Einstellungen → Gerät → JAROLIFT → Device Counter** eintragen.
+Nach dem letzten Befehl des alten Controllers dessen aktuellen Gerätezähler auf der **System**-Seite seiner WebUI ablesen. Anschließend den alten Controller ausschalten, damit nur der ESP32 mit dieser Funkidentität sendet. Den abgelesenen Wert unverändert unter **Einstellungen → Gerät → ESP-Fernbedienungen → Gerätezähler** derjenigen Fernbedienung eintragen, die die Basisseriennummer übernommen hat.
 
 ### Die Rollläden definieren
 
-Die Rollläden in derselben Kanalreihenfolge einrichten und aktivieren. Der alte Kanal `0` entspricht Kanal `1` in der ESP32-WebUI, der alte Kanal `15` entspricht Kanal `16`.
+Die Rollläden in derselben Kanalreihenfolge auf dieser Fernbedienung einrichten und aktivieren. Der alte Kanal `0` entspricht Kanal `1` in der ESP32-WebUI, der alte Kanal `15` entspricht Kanal `16`.
+
+### Migration von FHEM (SIGNALduino / SD_Keeloq)
+
+Jedes FHEM-Gerät vom Typ `SD_Keeloq`, dessen `Serial_send` auf `0` endet (FHEM verlangt `00`), lässt sich ohne erneutes Anlernen als ESP-Fernbedienung übernehmen:
+
+1. Die FHEM-Masterkeys unter **Einstellungen → Gerät → JAROLIFT** eintragen.
+2. Je FHEM-Gerät eine ESP-Fernbedienung anlegen und `Serial_send` unverändert als Basisseriennummer eintragen, zum Beispiel `000A00`.
+3. `counter_send` des Geräts in FHEM ablesen (`fhem.save` oder Readings des Geräts) und mit einem Aufschlag von etwa 16 als Gerätezähler eintragen.
+4. Jeden Rollladen dieser Fernbedienung und der FHEM-Kanalnummer (`channel` 1-16) zuordnen.
+5. FHEM am Senden mit derselben Seriennummer hindern, zum Beispiel mit `attr <Gerät> ignore 1`. Zwei Sender mit derselben Seriennummer machen sich gegenseitig die Zähler ungültig.
+
+Jede Fernbedienung mit einem Einzelbefehl testen, bevor die FHEM-Konfiguration entfernt wird.
 
 Den ESP32 neu starten und im Logbuch prüfen, ob der übernommene Gerätezähler aus dem Flash geladen wurde. Dann einen bereits angelernten Rollladen mit einem Einzelbefehl testen. Falls er nicht reagiert, die Funkseriennummer für diesen Kanal, die Masterkeys und den übernommenen Zähler prüfen.
 
@@ -478,7 +498,7 @@ Die Kalibrierungsseite im Vordergrund lassen. Der Browser sendet Lebenszeichen; 
 
 Die Kalibrierung bleibt nach einem Neustart erhalten, die aktuelle Positionsschätzung nicht. STOP, SCHATTEN und Neustart setzen die Position auf unbekannt. Bei kalibrierten Rollläden wird nach manuellem AUF/AB erst nach vollständiger Fahrzeit plus Reserve eine Endlage angenommen. Empfangene Befehle zugeordneter Originalfernbedienungen aktualisieren dieselbe Schätzung, auch ohne MQTT. Nicht empfangene Signale können nicht berücksichtigt werden.
 
-Bis zu **16 automatische Zielanfahrten** können parallel laufen. WebUI, MQTT und Home Assistant teilen zusätzlich einen RAM-Puffer für bis zu **16 wartende Ziele**. Neue Vorgaben werden 200 ms gesammelt; Referenzfahrten starten gemeinsam je Richtung, individuelle Teilfahrten nacheinander. STOP-Zeitpunkte innerhalb eines Ein-Sekunden-Fensters werden als Gruppen-STOP zusammengefasst (planmäßige zusätzliche Zeitabweichung bis etwa ±0,5 Sekunden). Anstehende STOPs haben Vorrang vor weiteren Starts. Ein neuer Sollwert ersetzt den wartenden Auftrag desselben Rollladens, ohne dessen Platz zu verändern. Andere kalibrierte Rollläden bleiben im WebUI bedienbar; wartende Ziele zeigen „Ziel · wartet“ und einen Spinner anstelle des Play-Symbols. Der Platz im Puffer ist über den Button-Tooltip verfügbar. Eine Kalibrierung benötigt einen freien Controller und einen leeren Puffer. Manuelle Befehle haben Vorrang, brechen die automatische Sequenz ab und verwerfen alle wartenden Ziele; es gibt keinen automatischen Wiederanlauf. Eine angenommene reguläre Prozentfahrt führt der ESP auch nach Schließen des Browsers zu Ende. Anlern-/Entlernbefehle oder Endlagenänderungen machen die Kalibrierung des betreffenden Rollladens ungültig. Deaktivieren der Positionssteuerung oder Starten eines OTA-Updates bricht automatische Fahrsequenzen ab.
+Bis zu **32 automatische Zielanfahrten** können parallel laufen. WebUI, MQTT und Home Assistant teilen zusätzlich einen RAM-Puffer für bis zu **32 wartende Ziele**. Referenzfahrten und STOP-Befehle werden nur für Rollläden derselben Fernbedienung zusammengefasst. Neue Vorgaben werden 200 ms gesammelt; Referenzfahrten starten gemeinsam je Richtung, individuelle Teilfahrten nacheinander. STOP-Zeitpunkte innerhalb eines Ein-Sekunden-Fensters werden als Gruppen-STOP zusammengefasst (planmäßige zusätzliche Zeitabweichung bis etwa ±0,5 Sekunden). Anstehende STOPs haben Vorrang vor weiteren Starts. Ein neuer Sollwert ersetzt den wartenden Auftrag desselben Rollladens, ohne dessen Platz zu verändern. Andere kalibrierte Rollläden bleiben im WebUI bedienbar; wartende Ziele zeigen „Ziel · wartet“ und einen Spinner anstelle des Play-Symbols. Der Platz im Puffer ist über den Button-Tooltip verfügbar. Eine Kalibrierung benötigt einen freien Controller und einen leeren Puffer. Manuelle Befehle haben Vorrang, brechen die automatische Sequenz ab und verwerfen alle wartenden Ziele; es gibt keinen automatischen Wiederanlauf. Eine angenommene reguläre Prozentfahrt führt der ESP auch nach Schließen des Browsers zu Ende. Anlern-/Entlernbefehle oder Endlagenänderungen machen die Kalibrierung des betreffenden Rollladens ungültig. Deaktivieren der Positionssteuerung oder Starten eines OTA-Updates bricht automatische Fahrsequenzen ab.
 
 Eine Referenzfahrt gleicht eine unbekannte Ausgangslage aus. Gegen einen unbemerkt bleibenden Fernbedienungsbefehl während der Fahrt schützt sie nicht. Nach der Kalibrierung 25 %, 50 % und 75 % an jedem Rollladen prüfen.
 
@@ -533,19 +553,19 @@ topic:      ../cmd/restart
 payload:    none
 
 command:    Rolladen hoch
-topic:      ../cmd/shutter/1 ... cmd/shutter/16
+topic:      ../cmd/shutter/1 ... cmd/shutter/32
 payload:    {UP, OPEN, 0}
 
 command:    Rolladen runter
-topic:      ../cmd/shutter/1 ... cmd/shutter/16
+topic:      ../cmd/shutter/1 ... cmd/shutter/32
 payload:    {DOWN, CLOSE, 1}
 
 command:    Rolladen stopp
-topic:      ../cmd/shutter/1 ... cmd/shutter/16
+topic:      ../cmd/shutter/1 ... cmd/shutter/32
 payload:    {STOP, 2}
 
 command:    Rolladen Schatten
-topic:      ../cmd/shutter/1 ... cmd/shutter/16
+topic:      ../cmd/shutter/1 ... cmd/shutter/32
 payload:    {SHADE, 3}
 
 ```
@@ -558,19 +578,19 @@ Zur Steuerung der Rollläden über eine vordefinierte Gruppe, können die folgen
 ```text
 
 command:    Gruppe hoch
-topic:      ../cmd/group/1 ... cmd/group/6
+topic:      ../cmd/group/1 ... cmd/group/12
 payload:    {UP, OPEN, 0}
 
 command:    Gruppe runter
-topic:      ../cmd/group/1 ... cmd/group/6
+topic:      ../cmd/group/1 ... cmd/group/12
 payload:    {DOWN, CLOSE, 1}
 
 command:    Gruppe stopp
-topic:      ../cmd/group/1 ... cmd/group/6
+topic:      ../cmd/group/1 ... cmd/group/12
 payload:    {STOP, 2}
 
 command:    Gruppe Schatten
-topic:      ../cmd/group/1 ... cmd/group/6
+topic:      ../cmd/group/1 ... cmd/group/12
 payload:    {SHADE, 3}
 
 ```
@@ -578,10 +598,10 @@ payload:    {SHADE, 3}
 ### Gruppe mit Bitmaske
 
 Man kann auch einen generischen Gruppenbefehl verwenden und die Bitmaske angeben, um die Rollläden direkt auszuwählen.  
-Die Bitmaske ist eine 16-Bit-Zahl, wobei das niedrigstwertige Bit (rechts) für Kanal 1 steht.  
-Ein gesetztes Bit bedeutet, dass der Kanal zu dieser Gruppe gehört.  
+Die Bitmaske ist eine 32-Bit-Zahl, wobei das niedrigstwertige Bit (rechts) für Rollladen 1 steht.  
+Ein gesetztes Bit bedeutet, dass der Rollladen zu dieser Gruppe gehört. Rollläden verschiedener Fernbedienungen dürfen kombiniert werden.  
 
-**Beispiel**: `0000000000010101` bedeutet, dass die Kanäle 1, 3 und 5 zu dieser Gruppe gehören.
+**Beispiel**: `0000000000010101` bedeutet, dass die Rollläden 1, 3 und 5 zu dieser Gruppe gehören.
 
 Als Nutzdaten können Sie drei verschiedene Formate verwenden, um die gleiche Bitmaske darzustellen:
 
@@ -620,15 +640,15 @@ Diese Werte sind Schätzungen ohne Rückmeldung des Motors: **0 geschlossen, 100
 ```text
 
 Status:     Rolladen OFFEN
-topic:      ../status/shutter/1 ... status/shutter/16
+topic:      ../status/shutter/1 ... status/shutter/32
 payload:    {100}
 
 Status:     Rolladen GESCHLOSSEN
-topic:      ../status/shutter/1 ... status/shutter/16
+topic:      ../status/shutter/1 ... status/shutter/32
 payload:    {0}
 
 Status:     Rolladen SCHATTEN
-topic:      ../status/shutter/1 ... status/shutter/16
+topic:      ../status/shutter/1 ... status/shutter/32
 payload:    {None}
 ```
 
@@ -637,7 +657,7 @@ payload:    {None}
 
 ### Prozentziele / Home Assistant
 
-Bei global aktivierter Positionssteuerung und gültiger Kanalkalibrierung akzeptiert `../cmd/position/1` bis `/16` Ganzzahlen von 0 (geschlossen) bis 100 (geöffnet), ohne Retain. Die Fahrt nutzt dieselbe Einstellung zur Referenzfahrt wie im WebUI. Discovery ergänzt die Prozentsteuerung automatisch für diese Kanäle und entfernt sie beim Deaktivieren oder bei ungültiger Kalibrierung. AUF/AB/STOP bleiben verfügbar; Gruppen-Prozentfahrten sind nicht enthalten.
+Bei global aktivierter Positionssteuerung und gültiger Kanalkalibrierung akzeptiert `../cmd/position/1` bis `/32` Ganzzahlen von 0 (geschlossen) bis 100 (geöffnet), ohne Retain. Die Fahrt nutzt dieselbe Einstellung zur Referenzfahrt wie im WebUI. Discovery ergänzt die Prozentsteuerung automatisch für diese Kanäle und entfernt sie beim Deaktivieren oder bei ungültiger Kalibrierung. AUF/AB/STOP bleiben verfügbar; Gruppen-Prozentfahrten sind nicht enthalten.
 
 ### Remotes (Fernbedienungen)
 

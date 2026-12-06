@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { CHANNELS, GROUPS } from "./shared.jsx";
+import { GROUPS, SHUTTERS } from "./shared.jsx";
 
 const COMMANDS = [
   { id: "up", label: "Up" },
@@ -32,18 +32,19 @@ function CommandCard(props) {
   );
 }
 
-// Page "Channels": names are synchronized from cfg_jaro_ch_name_<n> (data-sync),
-// visibility via class CH<n+1> from the switch cfg_jaro_ch_enable_<n>.
+// Page "Channels": one card per shutter. Names are synchronized from
+// cfg_jaro_ch_name_<n> (data-sync), visibility via class CH<n+1> from the switch
+// cfg_jaro_ch_enable_<n>.
 export function ChannelCards() {
   return (
-    <For each={CHANNELS}>
+    <For each={SHUTTERS}>
       {(i) => (
         <CommandCard
           page="p01"
           index={i}
           visibilityClass={`CH${i + 1}`}
           nameId={`p01_jaro_ch_name_${i}`}
-          label={`channel ${i + 1}`}
+          label={`shutter ${i + 1}`}
         />
       )}
     </For>

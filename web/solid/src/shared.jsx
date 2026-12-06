@@ -1,6 +1,9 @@
-// Counts must match the firmware arrays (config.jaro.ch_*, grp_*, config.timer).
-export const CHANNELS = range(16);
-export const GROUPS = range(6);
+// Counts must match include/config.h (MAX_SHUTTERS, MAX_REMOTES, REMOTE_CHANNELS,
+// MAX_GROUPS, MAX_TIMERS). A shutter is one channel of one remote.
+export const SHUTTERS = range(32);
+export const REMOTES = range(12);
+export const REMOTE_CHANNELS = range(16);
+export const GROUPS = range(12);
 export const TIMERS = range(6);
 export const CALIBRATION_POINTS = range(6);
 
@@ -25,7 +28,8 @@ export function MaskHelpButton() {
   );
 }
 
-// 16-character bitmask input; clicking it opens the channel picker (bitmask_dialog).
+// Shutter bitmask input (bit 0 = shutter 1); clicking it opens the shutter picker
+// (bitmask_dialog).
 export function BitmaskInput(props) {
   return (
     <input
@@ -36,9 +40,10 @@ export function BitmaskInput(props) {
       id={props.id}
       onInput={(event) => validateBin(event.currentTarget)}
       onBlur={(event) => formatBin(event.currentTarget)}
-      pattern="[01]{1,16}"
-      placeholder="Enter Bit-Mask (0 and 1 only, 16 chars)"
-      maxlength="16"
+      data-length={SHUTTERS.length}
+      pattern={`[01]{1,${SHUTTERS.length}}`}
+      placeholder={`Enter Bit-Mask (0 and 1 only, ${SHUTTERS.length} chars)`}
+      maxlength={SHUTTERS.length}
     />
   );
 }

@@ -16,14 +16,14 @@ const html=fs.readFileSync(path.join(root,'web/html/04_service.html'),'utf8');
 for(const [,id] of html.matchAll(/id="([^"]+)"/g))node(id);
 node('cfg_lang').value='0';node('cfg_position_enable');node('cfg_position_reference');
 // Rendered by the SolidJS components (web/solid) in the real page.
-for(let i=0;i<16;i++){const n=node('p01_jaro_ch_name_'+i);n.parentElement=new Node();node('p04_shutter_name_'+i);}
+for(let i=0;i<32;i++){const n=node('p01_jaro_ch_name_'+i);n.parentElement=new Node();node('p04_shutter_name_'+i);}
 nodes.get('p04_position_dialog').parentElement=new Node();nodes.get('p04_service_setup').clientWidth=1000;
 const select=nodes.get('p04_selected_shutter');select.value='0';select.selectedOptions=[{textContent:'Wohnzimmer'}];
 const context=vm.createContext({console,crypto:require('crypto').webcrypto,ws:{readyState:1},WebSocket:{OPEN:1},getComputedStyle:()=>({display:'block'}),sendData:(id,data)=>sent.push({id,...JSON.parse(data)}),setInterval:fn=>intervals.push(fn),document:{getElementById:id=>nodes.get(id),createElement:tag=>new Node(tag),addEventListener:(k,fn)=>docEvents[k]=fn},window:{addEventListener:(k,fn)=>winEvents[k]=fn}});
 vm.runInContext(fs.readFileSync(path.join(root,'web/js/lang.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(path.join(root,'web/js/position.js'),'utf8'),context);
 docEvents.DOMContentLoaded();winEvents['webui:connected']();assert(sent.at(-1).a==='status');
-let snapshot={enabled:true,notice:'',channels:Array.from({length:16},()=>[false,-1]),moves:[],cal:{phase:0,channel:0,mark:0,token:0,elapsed:0,times:[2400,15800,28600,12200,26400,29800]}};
+let snapshot={enabled:true,notice:'',channels:Array.from({length:32},()=>[false,-1]),moves:[],cal:{phase:0,channel:0,mark:0,token:0,elapsed:0,times:[2400,15800,28600,12200,26400,29800]}};
 const update=()=>winEvents['webui:message']({detail:{type:'shutterPosition',...snapshot}});
 update();const box=nodes.get('p01_jaro_ch_name_0').parentElement.children.at(-1);assert(!box.hidden && box.children.find(n=>n.type==='range').hidden);assert(box.children.find(n=>n.className==='position-actions').hidden);assert(box.children.find(n=>n.className==='position-label').hidden);assert(!box.children.at(-1).hidden && box.children.at(-1).textContent==='Zur Kalibrierung');
 snapshot.channels[0]=[true,-1];update();assert(!box.children.find(n=>n.type==='range').hidden);assert(!box.children.find(n=>n.className==='position-actions').hidden);assert(box.children.at(-1).hidden);
