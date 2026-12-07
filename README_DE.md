@@ -95,6 +95,7 @@ Die Homepage des Projekts ist hier: [Project Home](http://www.bastelbudenbuben.d
   - [ESP32](#esp32)
   - [CC1101 433Mhz](#cc1101-433mhz)
   - [Optional: Ethernet Modul W5500](#optional-ethernet-modul-w5500)
+  - [Optional: Olimex ESP32-POE (LAN8720)](#optional-olimex-esp32-poe-lan8720)
 - [Erste Schritte](#erste-schritte)
   - [Platform-IO](#platform-io)
   - [ESP-Flash-Tool](#esp-flash-tool)
@@ -202,6 +203,25 @@ Beispiel für einen generischen ESP32-Mini (Standard SPI Port wird vom CC1101 ve
 | CS    | 32   |
 | INT   | 33   |
 | RST   | 17   |
+
+## Optional: Olimex ESP32-POE (LAN8720)
+
+Boards mit einem LAN8720-PHY an der internen Ethernet-Schnittstelle des klassischen ESP32 werden ebenfalls unterstützt. Unter **Einstellungen → Netzwerk → Ethernet** **LAN8720** auswählen; die Voreinstellungen passen zum Olimex ESP32-POE (PHY-Adresse 0, Power GPIO12, MDC 23, MDIO 18, Taktausgang GPIO17). Änderungen werden nach einem Neustart wirksam.
+
+Ethernet belegt fest GPIO 19, 21, 22, 25, 26 und 27 sowie Takt, MDC, MDIO und Power. Die Standardpins des CC1101 sind damit nicht nutzbar. Beim ESP32-POE lässt sich das CC1101 am UEXT-Anschluss anschließen:
+
+| CC1101 | GPIO | UEXT-Pin |
+|--------|------|----------|
+| VCC    | 3,3V | 1        |
+| GND    | GND  | 2        |
+| GDO0   | 4    | 3        |
+| GDO2   | 16   | 5        |
+| CS     | 5    | 10       |
+| SCK    | 14   | 9        |
+| MOSI   | 13   | 6        |
+| MISO   | 15   | 7        |
+
+GPIO 14 und 15 teilt sich der Anschluss mit dem microSD-Steckplatz; diesen leer lassen. Die Umgebung `esp32-poe` baut dieselbe Firmware mit diesen Pins und Ethernet statt WLAN als Voreinstellung für eine neue Konfiguration. Vor dem ersten Upload den Flash löschen, damit die Voreinstellungen greifen; das Gerät bezieht dann seine Adresse per DHCP (Hostname `ESP32-Jarolift`). Spätere OTA-Updates können das normale `esp32`-Image verwenden.
 
 -----
 

@@ -112,6 +112,24 @@ void webCallback(const char *elementId, const char *value) {
   if (strcmp(elementId, "cfg_eth_hostname") == 0) {
     snprintf(config.eth.hostname, sizeof(config.eth.hostname), "%s", value);
   }
+  if (strcmp(elementId, "cfg_eth_type") == 0) {
+    config.eth.type = strtoul(value, NULL, 10) == ETH_TYPE_LAN8720 ? ETH_TYPE_LAN8720 : ETH_TYPE_W5500;
+  }
+  if (strcmp(elementId, "cfg_eth_phy_addr") == 0) {
+    config.eth.phy_addr = strtoul(value, NULL, 10);
+  }
+  if (strcmp(elementId, "cfg_eth_gpio_power") == 0) {
+    config.eth.gpio_power = strtol(value, NULL, 10);
+  }
+  if (strcmp(elementId, "cfg_eth_gpio_mdc") == 0) {
+    config.eth.gpio_mdc = strtol(value, NULL, 10);
+  }
+  if (strcmp(elementId, "cfg_eth_gpio_mdio") == 0) {
+    config.eth.gpio_mdio = strtol(value, NULL, 10);
+  }
+  if (strcmp(elementId, "cfg_eth_clk_mode") == 0) {
+    config.eth.clk_mode = strtoul(value, NULL, 10) & 3;
+  }
   if (strcmp(elementId, "cfg_eth_gpio_sck") == 0) {
     config.eth.gpio_sck = strtoul(value, NULL, 10);
   }

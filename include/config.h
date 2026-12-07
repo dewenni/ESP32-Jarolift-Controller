@@ -87,8 +87,18 @@ struct s_cfg_wifi {
   char dns[17];
 };
 
+// Ethernet controller: W5500 on its own SPI bus, or an RMII PHY (LAN8720) on the
+// internal EMAC of the classic ESP32. LAN8720 defaults match the Olimex ESP32-POE.
+enum : uint8_t { ETH_TYPE_W5500 = 0, ETH_TYPE_LAN8720 = 1 };
+
 struct s_cfg_eth {
   bool enable = false;
+  uint8_t type = ETH_TYPE_W5500;
+  int phy_addr = 0;
+  int gpio_power = 12;
+  int gpio_mdc = 23;
+  int gpio_mdio = 18;
+  uint8_t clk_mode = 3; // 0 = GPIO0 in, 1 = GPIO0 out, 2 = GPIO16 out, 3 = GPIO17 out
   char hostname[128];
   bool static_ip = false;
   char ipaddress[17];

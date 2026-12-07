@@ -183,46 +183,59 @@ void checkGPIO() {
   }
 
   // Ethernet GPIO
-  if (config.eth.gpio_cs == 0) {
-    config.eth.gpio_cs = -1;
-    invalidETH = true;
-  } else if (isDuplicate(config.eth.gpio_cs)) {
-    ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_cs)", config.eth.gpio_cs);
-  }
+  if (config.eth.enable && config.eth.type == ETH_TYPE_LAN8720) {
+    // RMII data pins are fixed; the clock pin depends on the clock mode.
+    static const int8_t clockPin[] = {0, 0, 16, 17};
+    const int rmii[] = {19, 21, 22, 25, 26, 27, clockPin[config.eth.clk_mode & 3], config.eth.gpio_mdc, config.eth.gpio_mdio,
+                        config.eth.gpio_power};
+    for (int gpio : rmii) {
+      if (isDuplicate(gpio)) {
+        ESP_LOGE(TAG, "GPIO %d is used by Ethernet (LAN8720) and another function", gpio);
+        invalidETH = true;
+      }
+    }
+  } else { // W5500
+    if (config.eth.gpio_cs == 0) {
+      config.eth.gpio_cs = -1;
+      invalidETH = true;
+    } else if (isDuplicate(config.eth.gpio_cs)) {
+      ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_cs)", config.eth.gpio_cs);
+    }
 
-  if (config.eth.gpio_irq == 0) {
-    config.eth.gpio_irq = -1;
-    invalidETH = true;
-  } else if (isDuplicate(config.eth.gpio_irq)) {
-    ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_irq)", config.eth.gpio_irq);
-  }
+    if (config.eth.gpio_irq == 0) {
+      config.eth.gpio_irq = -1;
+      invalidETH = true;
+    } else if (isDuplicate(config.eth.gpio_irq)) {
+      ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_irq)", config.eth.gpio_irq);
+    }
 
-  if (config.eth.gpio_miso == 0) {
-    config.eth.gpio_miso = -1;
-    invalidETH = true;
-  } else if (isDuplicate(config.eth.gpio_miso)) {
-    ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_miso)", config.eth.gpio_miso);
-  }
+    if (config.eth.gpio_miso == 0) {
+      config.eth.gpio_miso = -1;
+      invalidETH = true;
+    } else if (isDuplicate(config.eth.gpio_miso)) {
+      ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_miso)", config.eth.gpio_miso);
+    }
 
-  if (config.eth.gpio_mosi == 0) {
-    config.eth.gpio_mosi = -1;
-    invalidETH = true;
-  } else if (isDuplicate(config.eth.gpio_mosi)) {
-    ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_mosi)", config.eth.gpio_mosi);
-  }
+    if (config.eth.gpio_mosi == 0) {
+      config.eth.gpio_mosi = -1;
+      invalidETH = true;
+    } else if (isDuplicate(config.eth.gpio_mosi)) {
+      ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_mosi)", config.eth.gpio_mosi);
+    }
 
-  if (config.eth.gpio_rst == 0) {
-    config.eth.gpio_rst = -1;
-    invalidETH = true;
-  } else if (isDuplicate(config.eth.gpio_rst)) {
-    ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_rst)", config.eth.gpio_rst);
-  }
+    if (config.eth.gpio_rst == 0) {
+      config.eth.gpio_rst = -1;
+      invalidETH = true;
+    } else if (isDuplicate(config.eth.gpio_rst)) {
+      ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_rst)", config.eth.gpio_rst);
+    }
 
-  if (config.eth.gpio_sck == 0) {
-    config.eth.gpio_sck = -1;
-    invalidETH = true;
-  } else if (isDuplicate(config.eth.gpio_sck)) {
-    ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_sck)", config.eth.gpio_sck);
+    if (config.eth.gpio_sck == 0) {
+      config.eth.gpio_sck = -1;
+      invalidETH = true;
+    } else if (isDuplicate(config.eth.gpio_sck)) {
+      ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_sck)", config.eth.gpio_sck);
+    }
   }
 
   if (config.eth.enable && invalidETH) {
@@ -323,6 +336,22 @@ void configInitValue() {
   config.gpio.cs = 5;
   config.gpio.led_setup = LED_BUILTIN;
 
+#ifdef BOARD_OLIMEX_POE
+  // Olimex ESP32-POE (env esp32-poe): Ethernet via LAN8720 instead of WiFi, so a
+  // fresh device is reachable on the LAN. The CC1101 sits on the UEXT pins
+  // because the default pins are used by the RMII interface.
+  config.wifi.enable = false;
+  config.eth.enable = true;
+  config.eth.type = ETH_TYPE_LAN8720;
+  snprintf(config.eth.hostname, sizeof(config.eth.hostname), "ESP32-Jarolift");
+  config.gpio.sck = 14;
+  config.gpio.miso = 15;
+  config.gpio.mosi = 13;
+  config.gpio.cs = 5;
+  config.gpio.gdo0 = 4;
+  config.gpio.gdo2 = 16;
+#endif
+
   jaroLayoutDefaults();
 
   // timer
@@ -391,6 +420,12 @@ void configSaveToFile() {
   doc["eth"]["gpio_cs"] = config.eth.gpio_cs;
   doc["eth"]["gpio_irq"] = config.eth.gpio_irq;
   doc["eth"]["gpio_rst"] = config.eth.gpio_rst;
+  doc["eth"]["type"] = config.eth.type;
+  doc["eth"]["phy_addr"] = config.eth.phy_addr;
+  doc["eth"]["gpio_power"] = config.eth.gpio_power;
+  doc["eth"]["gpio_mdc"] = config.eth.gpio_mdc;
+  doc["eth"]["gpio_mdio"] = config.eth.gpio_mdio;
+  doc["eth"]["clk_mode"] = config.eth.clk_mode;
 
   doc["mqtt"]["enable"] = config.mqtt.enable;
   doc["mqtt"]["server"] = config.mqtt.server;
@@ -609,6 +644,14 @@ void configLoadFromFile() {
     config.eth.gpio_cs = doc["eth"]["gpio_cs"];
     config.eth.gpio_irq = doc["eth"]["gpio_irq"];
     config.eth.gpio_rst = doc["eth"]["gpio_rst"];
+    // Missing in older files: W5500 as before, LAN8720 pins of the Olimex ESP32-POE.
+    const s_cfg_eth ethDefaults{};
+    config.eth.type = doc["eth"]["type"] | ethDefaults.type;
+    config.eth.phy_addr = doc["eth"]["phy_addr"] | ethDefaults.phy_addr;
+    config.eth.gpio_power = doc["eth"]["gpio_power"] | ethDefaults.gpio_power;
+    config.eth.gpio_mdc = doc["eth"]["gpio_mdc"] | ethDefaults.gpio_mdc;
+    config.eth.gpio_mdio = doc["eth"]["gpio_mdio"] | ethDefaults.gpio_mdio;
+    config.eth.clk_mode = doc["eth"]["clk_mode"] | ethDefaults.clk_mode;
 
     config.mqtt.enable = doc["mqtt"]["enable"];
     EspStrUtil::readJSONstring(config.mqtt.server, sizeof(config.mqtt.server), doc["mqtt"]["server"]);

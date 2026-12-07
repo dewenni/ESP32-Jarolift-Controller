@@ -262,7 +262,15 @@ function updateUIcallbackSelect(elementId, value) {
       toggleTimeInputs(element);
       toggleTimeInputsMinMax(element);
     }
+    if (element.dataset.toggle === "ethType") toggleEthType(element);
   }
+}
+
+// Settings > Network > Ethernet: show the pins of the selected controller only.
+function toggleEthType(select) {
+  const lan8720 = select.value === "1";
+  document.querySelectorAll(".eth-lan8720").forEach((el) => (el.style.display = lan8720 ? "" : "none"));
+  document.querySelectorAll(".eth-w5500").forEach((el) => (el.style.display = lan8720 ? "none" : ""));
 }
 
 function toggleTimeInputsMinMax(selectElement) {
