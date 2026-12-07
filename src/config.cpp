@@ -5,6 +5,7 @@
 #include <config.h>
 #include <language.h>
 #include <message.h>
+#include <initializer_list>
 #include <new>
 #include <shutterPosition.h>
 
@@ -339,17 +340,19 @@ void configInitValue() {
 #ifdef BOARD_OLIMEX_POE
   // Olimex ESP32-POE (env esp32-poe): Ethernet via LAN8720 instead of WiFi, so a
   // fresh device is reachable on the LAN. The CC1101 sits on the UEXT pins
-  // because the default pins are used by the RMII interface.
+  // because the default pins are used by the RMII interface. GDO2 on GPIO36
+  // (input only) and MOSI on GPIO2 (strapping pin) are proven with this board.
   config.wifi.enable = false;
   config.eth.enable = true;
   config.eth.type = ETH_TYPE_LAN8720;
   snprintf(config.eth.hostname, sizeof(config.eth.hostname), "ESP32-Jarolift");
   config.gpio.sck = 14;
   config.gpio.miso = 15;
-  config.gpio.mosi = 13;
+  config.gpio.mosi = 2;
   config.gpio.cs = 5;
   config.gpio.gdo0 = 4;
-  config.gpio.gdo2 = 16;
+  config.gpio.gdo2 = 36;
+  config.gpio.led_setup = -1; // no user LED; GPIO2 is MOSI
 #endif
 
   jaroLayoutDefaults();
@@ -837,9 +840,18 @@ void configFinalCheck() {
   setLogLevel(config.log.level);
 
   // check GIO for LED
-  if (config.gpio.led_setup <= 0) {
-    pinMode(LED_BUILTIN, OUTPUT); // onboard LED
-  } else {
-    pinMode(config.gpio.led_setup, OUTPUT); // LED for Wifi-Status
+  if (setupLedPin() >= 0) {
+    pinMode(setupLedPin(), OUTPUT); // LED for Wifi-Status
   }
+}
+
+// GPIO of the setup-mode LED (0 or below = onboard LED), or -1 if that pin is
+// wired to the CC1101, e.g. MOSI on GPIO2 at the Olimex ESP32-POE.
+int setupLedPin() {
+  const int led = config.gpio.led_setup <= 0 ? LED_BUILTIN : config.gpio.led_setup;
+  for (int gpio : {config.gpio.sck, config.gpio.miso, config.gpio.mosi, config.gpio.cs, config.gpio.gdo0, config.gpio.gdo2}) {
+    if (gpio == led)
+      return -1;
+  }
+  return led;
 }

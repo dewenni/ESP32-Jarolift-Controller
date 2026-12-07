@@ -216,13 +216,13 @@ Ethernet permanently uses GPIO 19, 21, 22, 25, 26 and 27 plus clock, MDC, MDIO a
 | VCC    | 3.3V | 1        |
 | GND    | GND  | 2        |
 | GDO0   | 4    | 3        |
-| GDO2   | 16   | 5        |
-| CS     | 5    | 10       |
-| SCK    | 14   | 9        |
-| MOSI   | 13   | 6        |
+| GDO2   | 36   | 4        |
 | MISO   | 15   | 7        |
+| MOSI   | 2    | 8        |
+| SCK    | 14   | 9        |
+| CS     | 5    | 10       |
 
-GPIO 14 and 15 are shared with the microSD slot; leave it empty. The environment `esp32-poe` builds the same firmware with these pins and Ethernet instead of WiFi as defaults for a fresh configuration. Erase the flash before the first upload so the defaults apply; the device then gets its address via DHCP (host name `ESP32-Jarolift`). Later OTA updates can use the regular `esp32` image.
+GPIO 2, 14 and 15 are shared with the microSD slot; leave it empty. GPIO 36 is input-only, which is sufficient for GDO2. GPIO 2 is a boot strapping pin; the CC1101 does not drive it during reset. The onboard setup LED is disabled automatically when its GPIO is wired to the CC1101. The environment `esp32-poe` builds the same firmware with these pins and Ethernet instead of WiFi as defaults for a fresh configuration. Erase the flash before the first upload so the defaults apply; the device then gets its address via DHCP (host name `ESP32-Jarolift`). Later OTA updates can use the regular `esp32` image.
 
 -----
 

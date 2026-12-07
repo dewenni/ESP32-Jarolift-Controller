@@ -217,8 +217,8 @@ const user_translations = {
   eth_phy_addr: { de: "PHY-Adresse", en: "PHY address" },
   eth_clk_mode: { de: "RMII-Takt", en: "RMII clock" },
   info_eth_lan8720: {
-    de: "LAN8720 funktioniert nur mit dem klassischen ESP32. Die Voreinstellung passt zum Olimex ESP32-POE (PHY 0, Power GPIO12, MDC 23, MDIO 18, Takt GPIO17). Ethernet belegt fest GPIO 19, 21, 22, 25, 26, 27 sowie Takt, MDC, MDIO und Power. Das CC1101 muss auf andere Pins, beim ESP32-POE z.B. über UEXT: SCK 14, MISO 15, MOSI 13, CS 5, GDO0 4, GDO2 16. Änderungen werden nach einem Neustart wirksam.",
-    en: "LAN8720 works only on the classic ESP32. The defaults match the Olimex ESP32-POE (PHY 0, power GPIO12, MDC 23, MDIO 18, clock GPIO17). Ethernet always uses GPIO 19, 21, 22, 25, 26, 27 plus clock, MDC, MDIO and power. The CC1101 needs other pins, on the ESP32-POE e.g. via UEXT: SCK 14, MISO 15, MOSI 13, CS 5, GDO0 4, GDO2 16. Changes take effect after a restart.",
+    de: "LAN8720 funktioniert nur mit dem klassischen ESP32. Die Voreinstellung passt zum Olimex ESP32-POE (PHY 0, Power GPIO12, MDC 23, MDIO 18, Takt GPIO17). Ethernet belegt fest GPIO 19, 21, 22, 25, 26, 27 sowie Takt, MDC, MDIO und Power. Das CC1101 muss auf andere Pins, beim ESP32-POE z.B. über UEXT: SCK 14, MISO 15, MOSI 2, CS 5, GDO0 4, GDO2 36. Änderungen werden nach einem Neustart wirksam.",
+    en: "LAN8720 works only on the classic ESP32. The defaults match the Olimex ESP32-POE (PHY 0, power GPIO12, MDC 23, MDIO 18, clock GPIO17). Ethernet always uses GPIO 19, 21, 22, 25, 26, 27 plus clock, MDC, MDIO and power. The CC1101 needs other pins, on the ESP32-POE e.g. via UEXT: SCK 14, MISO 15, MOSI 2, CS 5, GDO0 4, GDO2 36. Changes take effect after a restart.",
   },
   info_memory: { de: "Speicher", en: "Memory" },
   info_tools_subtitle: { de: "Firmware und Konfigurationsverwaltung", en: "Firmware and configuration management" },

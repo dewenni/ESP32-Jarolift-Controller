@@ -206,10 +206,8 @@ void loop() {
 
   if (setupMode) {
     // LED to Signal Setup-Mode
-    if (config.gpio.led_setup <= 0) {
-      digitalWrite(LED_BUILTIN, setupModeTimer.cycleOnOff(100, 500));
-    } else {
-      digitalWrite(config.gpio.led_setup, setupModeTimer.cycleOnOff(100, 500));
+    if (setupLedPin() >= 0) {
+      digitalWrite(setupLedPin(), setupModeTimer.cycleOnOff(100, 500));
     }
   }
 

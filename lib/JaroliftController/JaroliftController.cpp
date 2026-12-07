@@ -1180,7 +1180,8 @@ void JaroliftController::begin() {
   initRmt();
   if (!rmtOK_)
     return;
-  pinMode(gpio_.gdo2, INPUT_PULLUP);
+  // Input-only pins (GPIO34-39 on the ESP32) have no pull-up; the CC1101 drives GDO2.
+  pinMode(gpio_.gdo2, digitalPinCanOutput(gpio_.gdo2) ? INPUT_PULLUP : INPUT);
   attachInterrupt(gpio_.gdo2, radioRxMeasureISR, CHANGE);
 
   enterRx();

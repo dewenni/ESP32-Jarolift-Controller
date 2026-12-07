@@ -203,3 +203,4 @@ void configSaveToFile();
 void configLoadFromFile();
 void configInitValue();
 void configGPIO();
+int setupLedPin();
