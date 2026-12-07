@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { BitmaskInput, MaskHelpButton, TIMERS } from "./shared.jsx";
+import { ShutterSelection, TIMERS } from "./shared.jsx";
 
 const WEEKDAYS = [
   ["monday", i18nKey("day_mo")],
@@ -106,11 +106,8 @@ function TimerCard(props) {
             </div>
 
             <div>
-              <div class="leftright">
-                <label for={id("grp_mask")} data-i18n={i18nKey("mask")}></label>
-                <MaskHelpButton />
-              </div>
-              <BitmaskInput name={`mask_timer${n}`} id={id("grp_mask")} />
+              <label data-i18n={i18nKey("selected_shutters")}></label>
+              <ShutterSelection name={`mask_timer${n}`} id={id("grp_mask")} />
             </div>
             <br />
           </fieldset>

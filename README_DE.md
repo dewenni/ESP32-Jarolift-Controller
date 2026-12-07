@@ -459,13 +459,13 @@ Bei global ausgeschalteter Positionssteuerung wird kein zusätzlicher Positionsb
 
 ## Gruppen
 
-Konfigurierte Gruppen bieten dieselben Befehle AUF/STOP/AB/SCHATTEN für ihre ausgewählten Rollläden. Prozentziele für Gruppen werden derzeit nicht unterstützt.
+Konfigurierte Gruppen bieten dieselben Befehle AUF/STOP/AB/SCHATTEN für ihre ausgewählten Rollläden. Unter **Einstellungen → Gerät → Gruppen** werden die Rollläden mit ihrem Namen ausgewählt; sie dürfen zu verschiedenen Fernbedienungen gehören. Der Controller übersetzt die Auswahl in je ein Telegramm pro Fernbedienung mit deren Kanälen. Prozentziele für Gruppen werden derzeit nicht unterstützt.
 
 <img style="width: 500px;" src="./Doc/webUI_groups.png">
 
 ## Timer
 
-Timer steuern einzelne Rollläden oder eine Auswahl als Gruppe. Als Auslöser stehen eine feste Uhrzeit, Sonnenaufgang und Sonnenuntergang mit optionalem Zeitversatz zur Verfügung. Dazu werden Wochentage und Befehl eingestellt. Die geografische Lage wird unter **Einstellungen → Allgemein** hinterlegt. Der Rollladenauswahldialog erzeugt die Ziel-Bitmaske automatisch.
+Timer steuern einzelne Rollläden oder eine Auswahl als Gruppe. Als Auslöser stehen eine feste Uhrzeit, Sonnenaufgang und Sonnenuntergang mit optionalem Zeitversatz zur Verfügung. Dazu werden Wochentage und Befehl eingestellt. Die geografische Lage wird unter **Einstellungen → Allgemein** hinterlegt. Die Rollläden werden mit ihrem Namen ausgewählt und dürfen zu verschiedenen Fernbedienungen gehören.
 
 <img style="width: 500px;" src="./Doc/webUI_timer.png">
 

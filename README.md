@@ -460,13 +460,13 @@ With positioning disabled globally, the additional position section is hidden. W
 
 ## Groups
 
-Configured groups offer the same UP/STOP/DOWN/SHADE commands for their selected shutters. Percentage targets for groups are not currently supported.
+Configured groups offer the same UP/STOP/DOWN/SHADE commands for their selected shutters. Under **Settings → Device → Groups**, select the shutters by name; they may belong to different remotes. The controller translates the selection into one telegram per remote with that remote's channels. Percentage targets for groups are not currently supported.
 
 <img style="width: 500px;" src="./Doc/webUI_groups.png">
 
 ## Timer
 
-Timers control an individual shutter or a group of shutters. Choose a fixed time, sunrise or sunset, optionally with an offset, plus weekdays and the command. Geographic coordinates are configured under **Settings → General**. The shutter-selection dialog creates the target bitmask automatically.
+Timers control an individual shutter or a group of shutters. Choose a fixed time, sunrise or sunset, optionally with an offset, plus weekdays and the command. Geographic coordinates are configured under **Settings → General**. Shutters are selected by name and may belong to different remotes.
 
 <img style="width: 500px;" src="./Doc/webUI_timer.png">
 

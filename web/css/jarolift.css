@@ -81,3 +81,9 @@
 .jarolift-locked button { margin: 0; width: auto; padding: 0.5rem 0.8rem; }
 /* Settings > Shutters: remote and channel selection next to the name. */
 .jarolift-shutter select { width: auto; margin: 5px 0 0; }
+/* Groups and timers: names of the selected shutters and the picker button. */
+.shutter-selection { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.35rem 0; }
+.shutter-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; flex: 1 1 12rem; min-width: 0; }
+.shutter-chips span { padding: 0.15rem 0.6rem; border: 1px solid var(--ui-border); border-radius: 1rem; background: var(--ui-field); color: var(--ui-text); font-size: 0.85rem; }
+.shutter-chips .shutter-chips-empty { border: none; background: none; padding: 0.15rem 0; color: var(--ui-muted); }
+.shutter-selection button { width: auto; margin: 0; padding: 0.4rem 0.9rem; }

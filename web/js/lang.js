@@ -39,7 +39,7 @@ const user_translations = {
   help_remote_delete: {"de": "Löschen entfernt nur die Beziehung zum ausgewählten Rollladen. Andere Zuordnungen und die echte Motor-Anlernung bleiben erhalten. Erneutes Erfassen einer bekannten Quelle erlaubt das Ändern ihres gemeinsamen Namens.", "en": "Delete removes only the relationship to the selected shutter. Other mappings and actual motor pairing remain intact. Capture a known source again to change its shared name."},
   help_remotes: {"de": "Originalfernbedienungen zuordnen", "en": "Register original remotes"},
   help_groups: {"de": "Gruppen steuern mehrere ausgewählte Rollläden gemeinsam mit AUF, STOP, AB oder SCHATTEN. Prozentziele für Gruppen sind derzeit nicht vorgesehen.", "en": "Groups operate selected shutters together with UP, STOP, DOWN or SHADE. Group percentage targets are not currently supported."},
-  help_timer: {"de": "Im Timer Wochentage, Befehl und Rollläden auswählen. Als Zeitgeber stehen Uhrzeit, Sonnenaufgang und Sonnenuntergang mit optionalem Versatz bereit. Die Rollladenauswahl erzeugt die Bitmaske automatisch.", "en": "Select weekdays, command and shutters in the timer. Triggers include a fixed time, sunrise and sunset with an optional offset. The shutter selection creates the bitmask automatically."},
+  help_timer: {"de": "Im Timer Wochentage, Befehl und Rollläden auswählen. Als Zeitgeber stehen Uhrzeit, Sonnenaufgang und Sonnenuntergang mit optionalem Versatz bereit. Rollläden verschiedener Fernbedienungen dürfen gemischt werden.", "en": "Select weekdays, command and shutters in the timer. Triggers include a fixed time, sunrise and sunset with an optional offset. Shutters of different remotes may be mixed."},
   help_timer_location: {"de": "Für Sonnenzeiten unter Einstellungen → Allgemein die geografische Lage und unter NTP die Zeitzone prüfen. Die Ausführung benötigt eine gültige Gerätezeit.", "en": "For sun times, check the geographic location under Settings → General and the time zone under NTP. Execution requires a valid device time."},
   help_timers: {"de": "Zu den Timern", "en": "Go to timers"},
   help_timer_groups: {"de": "Timer und Gruppen", "en": "Timers and groups"},
@@ -365,8 +365,8 @@ const user_translations = {
     en: "Every remote has its own counter, sent with every datagram and incremented afterwards. Each receiver records the counter of its remote. When sender and receiver differ too much, the receiver must be re-learned. When replacing a dongle or taking over from FHEM (reading counter_send), enter a slightly higher counter here. ATTENTION: receivers ignore a value lower than the last one sent!",
   },
   info_groups: {
-    de: "Hier können OPTIONAL zusätzlich Gruppen definiert werden. Eine Gruppe kann mehrere Rolladen gleichzeitig steuern. Über die Bitmaske wird festgelegt, welche Rollläden zu dieser Gruppe gehören; sie dürfen zu verschiedenen Fernbedienungen gehören.",
-    en: "Here you can OPTIONALLY define additional groups. A group can control multiple blinds at the same time. The bitmask determines which shutters belong to this group; they may belong to different remotes.",
+    de: "Hier können OPTIONAL zusätzlich Gruppen definiert werden. Eine Gruppe kann mehrere Rolladen gleichzeitig steuern. Die Rollläden der Gruppe werden einfach ausgewählt und dürfen zu verschiedenen Fernbedienungen gehören; der ESP sendet dann automatisch je Fernbedienung einen eigenen Befehl.",
+    en: "Here you can OPTIONALLY define additional groups. A group can control multiple blinds at the same time. Simply select the shutters of the group; they may belong to different remotes, and the ESP automatically sends one command per remote.",
   },
   info_shutters: {
     de: "Hier werden die Rolladen definiert und angelernt, die mit dem ESP32 gesteuert werden sollen. Jeder Rolladen ist ein Kanal einer Fernbedienung; seine Nummer gilt für MQTT, Home Assistant und homee.",
@@ -404,18 +404,13 @@ const user_translations = {
     de: "Name",
     en: "Name",
   },
-  mask: {
-    de: "Bitmaske",
-    en: "Bitmask",
-  },
-  mask_help: {
-    de: "In diesem Feld wird über eine Bitmaske festgelegt, welche Rollläden dazugehören.\nDie Bitmaske ist eine 32-Bit-Zahl, wobei das niederwertigste Bit (rechts) den Rolladen 1 repräsentiert.\nEin gesetztes Bit bedeutet, dass der Rolladen dazugehört.\n\nBeispiel: …00010101 bedeutet, dass die Rollläden 1, 3 und 5 dazugehören.",
-    en: "In this field, a bitmask is used to determine which shutters are included.\nThe bitmask is a 32-bit number, with the least significant bit (right) representing shutter 1.\nA set bit means that the shutter is included.\n\nExample: …00010101 means that shutters 1, 3 and 5 are included.",
-  },
   bitmask_wizard: {
-    de: "Auswahl Assistent",
-    en: "Selection Wizard",
+    de: "Rollläden auswählen",
+    en: "Select shutters",
   },
+  select_shutters: { de: "Auswählen", en: "Select" },
+  selected_shutters: { de: "Rollläden", en: "Shutters" },
+  no_shutters: { de: "Keine Rollläden ausgewählt", en: "No shutters selected" },
   sunrise: {
     de: "Sonnenaufgang",
     en: "sunrise",

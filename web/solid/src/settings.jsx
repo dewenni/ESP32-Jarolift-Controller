@@ -1,13 +1,5 @@
 import { For } from "solid-js";
-import {
-  BitmaskInput,
-  CALIBRATION_POINTS,
-  GROUPS,
-  MaskHelpButton,
-  REMOTE_CHANNELS,
-  REMOTES,
-  SHUTTERS,
-} from "./shared.jsx";
+import { CALIBRATION_POINTS, GROUPS, REMOTE_CHANNELS, REMOTES, SHUTTERS, ShutterSelection } from "./shared.jsx";
 
 const remoteOptionId = (shutter, remote) => `p12_ch_${shutter}_remote_${remote}`;
 
@@ -110,7 +102,7 @@ export function ChannelSettings() {
   );
 }
 
-// Settings > Device > Groups: enable switch, name and channel bitmask per group.
+// Settings > Device > Groups: enable switch, name and shutter selection per group.
 export function GroupSettings() {
   return (
     <>
@@ -137,11 +129,8 @@ export function GroupSettings() {
                 />
               </div>
               <div>
-                <div class="label-with-button">
-                  <label for={`cfg_jaro_grp_mask_${i}`} data-i18n={i18nKey("mask")}></label>
-                  <MaskHelpButton />
-                </div>
-                <BitmaskInput name={`mask_grp_${i}`} id={`cfg_jaro_grp_mask_${i}`} />
+                <label data-i18n={i18nKey("selected_shutters")}></label>
+                <ShutterSelection name={`mask_grp_${i}`} id={`cfg_jaro_grp_mask_${i}`} />
               </div>
             </div>
           </>
