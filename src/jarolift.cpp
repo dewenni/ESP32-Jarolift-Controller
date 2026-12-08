@@ -306,12 +306,10 @@ bool jaroPositionSend(uint8_t channel, JaroCmdType type) {
   return jarolift.lastTxOK();
 }
 bool jaroPositionGroupSend(uint16_t mask, JaroCmdType type) {
-  if (!mask || !jarolift.ready()) return false;
-  switch(type) {
-  case CMD_UP: jarolift.cmdGroup(JaroliftController::CMD_UP, mask); break;
-  case CMD_DOWN: jarolift.cmdGroup(JaroliftController::CMD_DOWN, mask); break;
-  case CMD_STOP: jarolift.cmdGroup(JaroliftController::CMD_STOP, mask); break;
-  default: return false;
+  if (!mask) return false;
+  bool sent = true;
+  for (uint8_t channel = 0; channel < 16; ++channel) {
+    if (mask & (uint16_t(1) << channel)) sent = jaroPositionSend(channel, type) && sent;
   }
-  return jarolift.lastTxOK();
+  return sent;
 }
