@@ -10,6 +10,23 @@
 static const char *TAG = "WEB"; // LOG TAG
 uint8_t srvShutter = 0;
 
+// Log a shutter command with the remote and radio channel it is sent with.
+static void logShutterCmd(const char *cmd, uint8_t shutter) {
+  const uint8_t remote = config.jaro.ch_remote[shutter];
+  ESP_LOGI(TAG, "cmd %s - shutter %u (%s) - remote %u serial %06lx - channel %u", cmd, shutter + 1, config.jaro.ch_name[shutter],
+           remote + 1, remote < MAX_REMOTES ? (unsigned long)config.jaro.remote[remote].serial : 0UL, config.jaro.ch_channel[shutter] + 1);
+}
+
+// WebUI elements that send radio commands.
+static bool isRadioCommand(const char *elementId) {
+  static const char *const prefixes[] = {"p01_up_", "p01_down_", "p01_stop_", "p01_shade_", "p02_up_", "p02_down_",
+                                         "p02_stop_", "p02_shade_", "p12_learn_", "p12_unlearn_", "p04_up", "p04_down",
+                                         "p04_stop", "p04_shade", "p04_cmd_", "p04_position_cmd"};
+  for (const char *prefix : prefixes)
+    if (strncmp(elementId, prefix, strlen(prefix)) == 0) return true;
+  return false;
+}
+
 /**
  * *******************************************************************
  * @brief   callback function for web elements
@@ -20,6 +37,11 @@ uint8_t srvShutter = 0;
 void webCallback(const char *elementId, const char *value) {
 
   ESP_LOGD(TAG, "Received - Element ID: %s", elementId);
+  if (setupMode && isRadioCommand(elementId)) {
+    ESP_LOGW(TAG, "setup mode: radio is off, %s ignored", elementId);
+    webUI.wsShowInfoMsg(WEB_TXT::SETUP_MODE_NO_RADIO[config.lang]);
+    return;
+  }
   if (strcmp(elementId, "remote_mapping_cmd") == 0) {remoteMappingWebCommand(value); return;}
   if (strcmp(elementId, "p04_position_cmd") == 0) {shutterPositionWebCommand(value); return;}
   if (strcmp(elementId, "cfg_position_enable") == 0) {
@@ -370,31 +392,31 @@ void webCallback(const char *elementId, const char *value) {
     }
     if (strcmp(elementId, unlearnId) == 0) {
       jaroCmd(CMD_UNLEARN, i);
-      ESP_LOGI(TAG, "cmd UNLEARN - channel %i", i + 1);
+      logShutterCmd("UNLEARN", i);
       webUI.wsShowInfoMsg(WEB_TXT::CMD_UNLEARN[config.lang]);
     }
     if (strcmp(elementId, learnId) == 0) {
       jaroCmd(CMD_LEARN, i);
-      ESP_LOGI(TAG, "cmd LEARN - channel %i", i + 1);
+      logShutterCmd("LEARN", i);
       webUI.wsShowInfoMsg(WEB_TXT::CMD_LEARN[config.lang]);
     }
     if (strcmp(elementId, cmdUpId) == 0) {
-      ESP_LOGI(TAG, "cmd UP - channel %i", i + 1);
+      logShutterCmd("UP", i);
       jaroCmd(CMD_UP, i);
       webUI.wsShowInfoMsg(WEB_TXT::SHUTTER_CMD_UP[config.lang]);
     }
     if (strcmp(elementId, cmdStopId) == 0) {
-      ESP_LOGI(TAG, "cmd STOP - channel %i", i + 1);
+      logShutterCmd("STOP", i);
       jaroCmd(CMD_STOP, i);
       webUI.wsShowInfoMsg(WEB_TXT::SHUTTER_CMD_STOP[config.lang]);
     }
     if (strcmp(elementId, cmdDownId) == 0) {
-      ESP_LOGI(TAG, "cmd DOWN - channel %i", i + 1);
+      logShutterCmd("DOWN", i);
       jaroCmd(CMD_DOWN, i);
       webUI.wsShowInfoMsg(WEB_TXT::SHUTTER_CMD_DOWN[config.lang]);
     }
     if (strcmp(elementId, cmdShadeId) == 0) {
-      ESP_LOGI(TAG, "cmd SHADE - channel %i", i + 1);
+      logShutterCmd("SHADE", i);
       jaroCmd(CMD_SHADE, i);
       webUI.wsShowInfoMsg(WEB_TXT::SHUTTER_CMD_SHADE[config.lang]);
     }

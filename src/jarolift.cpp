@@ -155,8 +155,14 @@ static ShutterMask remoteShutters(ShutterMask mask, uint8_t remote) {
  * @param   type, shutter
  * @return  none
  * *******************************************************************/
+// The radio is not initialized in setup mode, so commands are not queued.
+static bool radioOff() {
+  if (setupMode) ESP_LOGW(TAG, "setup mode: radio is off, command ignored");
+  return setupMode;
+}
+
 void jaroCmd(JaroCmdType type, uint8_t channel) {
-  if (channel >= MAX_SHUTTERS || !jaroEnabledShutters(shutterBit(channel))) return;
+  if (radioOff() || channel >= MAX_SHUTTERS || !jaroEnabledShutters(shutterBit(channel))) return;
   if (shutterPositionBusy()) shutterPositionManual(shutterBit(channel));
   if (jaroCmdQueue.size() < MAX_CMD) {
     jaroCmdQueue.push({JaroCommand::SINGLE, {.single = {type, channel}}});
@@ -168,7 +174,7 @@ void jaroCmd(JaroCmdType type, uint8_t channel) {
 
 void jaroCmd(JaroCmdGrpType type, ShutterMask mask) {
   mask = jaroEnabledShutters(mask);
-  if (!mask) return;
+  if (!mask || radioOff()) return;
   if (shutterPositionBusy()) shutterPositionManual(mask);
   // One group telegram per remote; the receivers check the remote's serial.
   for (uint8_t remote = 0; remote < MAX_REMOTES; ++remote) {
@@ -186,7 +192,7 @@ void jaroCmd(JaroCmdGrpType type, ShutterMask mask) {
 }
 
 void jaroCmd(JaroCmdSrvType type, uint8_t channel) {
-  if (channel >= MAX_SHUTTERS || !jaroEnabledShutters(shutterBit(channel))) return;
+  if (radioOff() || channel >= MAX_SHUTTERS || !jaroEnabledShutters(shutterBit(channel))) return;
   if (shutterPositionBusy()) shutterPositionManual(shutterBit(channel));
   if (jaroCmdQueue.size() < MAX_CMD) {
     jaroCmdQueue.push({JaroCommand::SERVICE, {.service = {type, channel}}});
@@ -255,36 +261,28 @@ void processJaroCommands() {
     if (cmd.cmdType == JaroCommand::SERVICE) shutterPositionInvalidate(cmd.service.channel);
 
     if (cmd.cmdType == JaroCommand::SINGLE) {
-      switch (cmd.single.type) {
-      case CMD_UP:
-        jarolift.cmdChannel(JaroliftController::CMD_UP, channel);
-        ESP_LOGI(TAG, "execute cmd: UP - shutter: %i", cmd.single.channel + 1);
-        break;
-      case CMD_DOWN:
-        jarolift.cmdChannel(JaroliftController::CMD_DOWN, channel);
-        ESP_LOGI(TAG, "execute cmd: DOWN - shutter: %i", cmd.single.channel + 1);
-        break;
-      case CMD_STOP:
-        jarolift.cmdChannel(JaroliftController::CMD_STOP, channel);
-        ESP_LOGI(TAG, "execute cmd: STOP - shutter: %i", cmd.single.channel + 1);
-        break;
-      case CMD_SET_SHADE:
-        jarolift.cmdChannel(JaroliftController::CMD_SET_SHADE, channel);
-        ESP_LOGI(TAG, "execute cmd: SETSHADE - shutter: %i", cmd.single.channel + 1);
-        break;
-      case CMD_SHADE:
-        jarolift.cmdChannel(JaroliftController::CMD_SHADE, channel);
-        ESP_LOGI(TAG, "execute cmd: SHADE - shutter: %i", cmd.single.channel + 1);
-        break;
-      }
+      // Indexed by JaroCmdType.
+      static const JaroliftController::commands singleCmd[] = {JaroliftController::CMD_UP, JaroliftController::CMD_DOWN,
+                                                               JaroliftController::CMD_STOP, JaroliftController::CMD_SET_SHADE,
+                                                               JaroliftController::CMD_SHADE};
+      static const char *singleName[] = {"UP", "DOWN", "STOP", "SETSHADE", "SHADE"};
+      const uint8_t shutter = cmd.single.channel;
+      const uint8_t remote = config.jaro.ch_remote[shutter];
+      const uint16_t counter = jarolift.getDeviceCounter(remote);
+      jarolift.cmdChannel(singleCmd[cmd.single.type], channel);
+      ESP_LOGI(TAG, "execute cmd: %s - shutter %u (%s) - remote %u serial %06lx channel %u - counter %u - %s",
+               singleName[cmd.single.type], shutter + 1, config.jaro.ch_name[shutter], remote + 1,
+               (unsigned long)config.jaro.remote[remote].serial, channel + 1, counter, jarolift.lastTxOK() ? "sent" : "TX failed");
       if(jarolift.lastTxOK()) shutterPositionCommand(mask,cmd.single.type);
     } else if (cmd.cmdType == JaroCommand::GROUP) {
       static const JaroliftController::commands groupCmd[] = {JaroliftController::CMD_UP, JaroliftController::CMD_DOWN,
                                                               JaroliftController::CMD_STOP, JaroliftController::CMD_SHADE};
       static const char *groupName[] = {"UP", "DOWN", "STOP", "SHADE"};
+      const uint16_t counter = jarolift.getDeviceCounter(cmd.group.remote);
       jarolift.cmdGroup(groupCmd[cmd.group.type], cmd.group.channels);
-      ESP_LOGI(TAG, "execute group cmd: %s - remote: %i - channel mask: %04X", groupName[cmd.group.type], cmd.group.remote + 1,
-               cmd.group.channels);
+      ESP_LOGI(TAG, "execute group cmd: %s - remote %i serial %06lx - channel mask %04X - counter %u - %s", groupName[cmd.group.type],
+               cmd.group.remote + 1, (unsigned long)config.jaro.remote[cmd.group.remote].serial, cmd.group.channels, counter,
+               jarolift.lastTxOK() ? "sent" : "TX failed");
       if(jarolift.lastTxOK()) {
         const JaroCmdType type=cmd.group.type==CMD_GRP_UP?CMD_UP:cmd.group.type==CMD_GRP_DOWN?CMD_DOWN:cmd.group.type==CMD_GRP_STOP?CMD_STOP:CMD_SHADE;
         shutterPositionCommand(mask,type);
