@@ -67,7 +67,7 @@ int main(){
  config.jaro.ch_enable[0]=config.jaro.ch_enable[1]=true;strcpy(config.jaro.ch_name[0],"Living room");
  config.position.calibration[0]=PositionCalibration{{2400,15800,28600},{12200,26400,29800}};
  mqttCustomConnected();mqttCustomCyclic();auto d=cover();assert(!d["set_pos_t"].is<const char*>());assert(d["cmd_t"]=="jaro/cmd/shutter/1");auto identity=d["uniq_id"].as<std::string>();
- config.position.enable=true;mqttCustomCyclic();d=cover();assert(d["set_pos_t"]=="jaro/cmd/position/1"&&d["pos_t"]=="jaro/status/shutter/1");assert(d["pos_clsd"]==0&&d["pos_open"]==100&&!d["optimistic"].as<bool>());assert(d["uniq_id"]==identity);assert(d["pos_tpl"].as<std::string>().find("None")!=std::string::npos);
+ config.position.enable=true;mqttCustomCyclic();d=cover();assert(d["set_pos_t"]=="jaro/cmd/position/1"&&d["pos_t"]=="jaro/status/shutter/1");assert(d["pos_clsd"]==0&&d["pos_open"]==100&&!d["optimistic"].as<bool>());assert(d["uniq_id"]==identity);{const auto state=d["val_tpl"].as<std::string>();assert(state.find("'opening'")!=std::string::npos&&state.find("'closing'")!=std::string::npos);assert(d["pos_tpl"].as<std::string>().find("isdigit")!=std::string::npos);}
  JsonDocument second;assert(!deserializeJson(second,published.at("homeassistant/cover/controller/shutter2/config")));assert(second["set_pos_t"].isNull());
  command("jaro/cmd/position/1","25");assert(targetChannel==0&&targetValue=="25"&&manualCalls==0);
  targetChannel=-1;command("jaro/cmd/position/16","75");assert(targetChannel==15);

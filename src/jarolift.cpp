@@ -25,14 +25,14 @@ JaroliftController jarolift;
  * @param   channel, position
  * @return  none
  * *******************************************************************/
-void mqttSendPosition(uint8_t channel, int8_t position) {
+void mqttSendPosition(uint8_t channel, int8_t position, ShutterMotion motion) {
   char topic[64];
   char pos[16];
 
   if(channel>=16 || position>100)return;
   if (mqttIsConnected()) {
-    if(position<0) snprintf(pos,sizeof(pos),"None");
-    else itoa(position, pos, 10);
+    if(position>=0) itoa(position, pos, 10);
+    else snprintf(pos,sizeof(pos),"%s",motion==ShutterMotion::Opening?"opening":motion==ShutterMotion::Closing?"closing":"None");
     snprintf(topic, sizeof(topic), "%s%d", addTopic("/status/shutter/"), channel + 1);
     mqttPublish(topic, pos, true);
   }
@@ -171,7 +171,7 @@ void jaroliftSetup() {
   jarolift.setRemoteCallback(mqttSendRemote);
 }
 
-void jaroCmdReInit() { shutterPositionManual(0xffff); jaroliftSetup(); };
+void jaroCmdReInit() { shutterPositionManual(0xffff); shutterPositionUnknown(0xffff); jaroliftSetup(); };
 void jaroCmdSetDevCnt(uint16_t value) { jarolift.setDeviceCounter(value); };
 uint16_t jaroGetDevCnt() { return jarolift.getDeviceCounter(); };
 bool getCC1101State() { return jarolift.getCC1101State(); };
@@ -217,6 +217,7 @@ void processJaroCommands() {
         break;
       }
       if(jarolift.lastTxOK()) shutterPositionCommand(mask,cmd.single.type);
+      else shutterPositionUnknown(mask);
     } else if (cmd.cmdType == JaroCommand::GROUP) {
       switch (cmd.group.type) {
       case CMD_GRP_UP:
@@ -239,7 +240,7 @@ void processJaroCommands() {
       if(jarolift.lastTxOK()) {
         const JaroCmdType type=cmd.group.type==CMD_GRP_UP?CMD_UP:cmd.group.type==CMD_GRP_DOWN?CMD_DOWN:cmd.group.type==CMD_GRP_STOP?CMD_STOP:CMD_SHADE;
         shutterPositionCommand(mask,type);
-      }
+      } else shutterPositionUnknown(mask);
     } else if (cmd.cmdType == JaroCommand::SERVICE) {
       switch (cmd.service.type) {
       case CMD_LEARN:

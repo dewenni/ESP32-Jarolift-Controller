@@ -153,9 +153,11 @@ Der gemeinsame Status für WebUI und MQTT wird unter **`<prefix>/status/shutter/
 | `0` | Geschätzte Position vollständig geschlossen. |
 | `1` bis `99` | Geschätzte Öffnung nach einer Prozentfahrt. |
 | `100` | Geschätzte Position vollständig geöffnet. |
+| `opening` | Kalibrierter Rollladen fährt auf; Position während der Fahrt unbekannt. |
+| `closing` | Kalibrierter Rollladen fährt ab; Position während der Fahrt unbekannt. |
 | `None` | Position unbekannt. |
 
-Statusmeldungen werden **retained** veröffentlicht. Beim MQTT-Reconnect wird der aktuelle Stand erneut gesendet. Während einer automatischen Zielanfahrt bleibt die Positionsschätzung unbekannt; es wird kein fortlaufender gemessener Prozentwert übertragen. Nach abgeschlossener Zielanfahrt wird der Zielwert veröffentlicht, sofern die STOP-Übertragung erfolgreich gemeldet wurde. Das ist keine Empfangsbestätigung des Motors.
+Statusmeldungen werden **retained** veröffentlicht. Beim MQTT-Reconnect wird der aktuelle Stand erneut gesendet. Während einer Fahrt in bekannter Richtung (AUF/AB, Referenz- und Zielfahrt, Kalibrierung, zugeordnete Fernbedienung) wird `opening` bzw. `closing` gemeldet; es wird kein fortlaufender Prozentwert übertragen. Nach abgeschlossener Zielanfahrt wird der Zielwert veröffentlicht, sofern die STOP-Übertragung erfolgreich gemeldet wurde. Das ist keine Empfangsbestätigung des Motors.
 
 Nach STOP, SCHATTEN oder Neustart ist die Position unbekannt. Bei kalibrierten Rollläden wird nach normalem AUF/AB erst nach voller Fahrzeit einschließlich Reserve die Endlage angenommen. Ohne gültige Kalibrierung wird bei AUF/AB sofort die erwartete Endlage gemeldet; dies ist ebenfalls keine Rückmeldung des Motors.
 
@@ -178,7 +180,7 @@ Im Cover einen Öffnungswert wählen beziehungsweise in einer Automatisierung ei
 
 Wird die Funktion ausgeschaltet oder die Kalibrierung ungültig, entfernt Discovery die Prozentsteuerung für diesen Kanal wieder. Änderungen sowie ein MQTT-Reconnect aktualisieren die Discovery-Konfiguration.
 
-Die Prozentanzeige in Home Assistant ist derselbe Schätzwert wie im WebUI. Bei `None` wird kein Ersatz-Prozentwert erfunden. Die Discovery-Vorlage ignoriert die nicht numerische Positionsmeldung; ein zuvor angezeigter Prozentwert kann deshalb als letzter bekannter Stand erhalten bleiben. Es werden keine gesonderten Zustände „öffnet“ oder „schließt“ übertragen. Eine sichtbare Zahl in Home Assistant bestätigt weder die tatsächliche Motorposition noch eine erfolgreich empfangene Funkübertragung.
+Die Prozentanzeige in Home Assistant ist derselbe Schätzwert wie im WebUI. Bei `None` wird kein Ersatz-Prozentwert erfunden. Die Discovery-Vorlage ignoriert nicht numerische Positionsmeldungen; ein zuvor angezeigter Prozentwert kann deshalb als letzter bekannter Stand erhalten bleiben. `opening` und `closing` erscheinen in Home Assistant als „öffnet“ bzw. „schließt“, `None` als unbekannt. Sprachassistenten wie Google Assistant fragen den Zustand direkt nach einem Befehl ab und melden bei unbekanntem Zustand einen Fehler. Eine sichtbare Zahl in Home Assistant bestätigt weder die tatsächliche Motorposition noch eine erfolgreich empfangene Funkübertragung.
 
 ## Originalfernbedienungen und andere Bedienwege
 
