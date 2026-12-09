@@ -41,5 +41,6 @@ bool jaroPositionGroupSend(uint16_t mask, JaroCmdType type);
 uint32_t jaroPositionSentAt();
 bool jaroCommandsPending();
 
-// Shared estimated opening: 0 closed, 100 open; -1 publishes MQTT None.
-void mqttSendPosition(uint8_t channel, int8_t position);
+// Estimated opening: 0 closed, 100 open; -1 reports motion or MQTT None.
+enum class ShutterMotion : uint8_t { Still, Opening, Closing };
+void mqttSendPosition(uint8_t channel, int8_t position, ShutterMotion motion);
