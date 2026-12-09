@@ -140,15 +140,13 @@ void mqttHaConfig(statType statType, const char *name, const char *deviceClass, 
       sprintf(cmdTopic, "%s/cmd/group/%i", statePrefix, devCfg.num1);
       doc["cmd_t"] = cmdTopic;
     } else if (statType == TYP_SHUTTER) {
-      // All numeric opening estimates (including intermediate targets) are valid cover states.
-      doc["val_tpl"] = "{{ 'None' if value == 'None' else ('closed' if value | int == 0 else 'open') }}";
+      doc["val_tpl"] = "{{ value if value in ['None','opening','closing'] else ('closed' if value | int == 0 else 'open') }}";
       sprintf(cmdTopic, "%s/cmd/shutter/%i", statePrefix, devCfg.num1);
       doc["cmd_t"] = cmdTopic;
       if(shutterPositionReady(devCfg.num1-1)) {
         doc["optimistic"] = false;
         doc["pos_t"] = stateTopic;
-        // Unknown state is carried by stat_t; a nonnumeric position must be ignored.
-        doc["pos_tpl"] = "{{ '' if value == 'None' else value }}";
+        doc["pos_tpl"] = "{{ value if value.isdigit() else '' }}";
         doc["pos_clsd"] = 0;
         doc["pos_open"] = 100;
         char positionTopic[256];

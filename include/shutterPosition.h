@@ -8,6 +8,7 @@ void shutterPositionRemote(uint16_t mask, JaroCmdType command = CMD_STOP);
 void shutterPositionCommand(uint16_t mask, JaroCmdType command);
 void shutterPositionPublish();
 void shutterPositionInvalidate(uint8_t channel);
+void shutterPositionUnknown(uint16_t mask);
 bool shutterPositionBusy();
 
 // Up to 16 waiting targets, one per channel; independent moves overlap.
