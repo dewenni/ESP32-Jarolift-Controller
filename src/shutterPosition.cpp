@@ -8,14 +8,14 @@
 #include <webUI.h>
 
 namespace {
-PositionMove moves[16];
+PositionMove moves[MAX_SHUTTERS];
 constexpr uint32_t COLLECT_MS = 200;
 constexpr uint32_t STOP_WINDOW_MS = 1000;
 // Two ~101 ms telegrams, pauses, NVS and its 100 ms delay, plus margin.
 constexpr uint32_t SEND_BUDGET_MS = 450;
 uint32_t collectedAt = 0;
 // At most one waiting target per channel; fixed storage, no heap allocation.
-struct Target { uint8_t channel, goal; } targets[16];
+struct Target { uint8_t channel, goal; } targets[MAX_SHUTTERS];
 uint8_t targetCount = 0;
 void clearTargets() { targetCount = 0; }
 Target popTarget(uint8_t index) {
@@ -24,9 +24,12 @@ Target popTarget(uint8_t index) {
   --targetCount;
   return next;
 }
-int8_t positions[16] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
+int8_t positions[MAX_SHUTTERS];
+const bool positionsUnknown = [] { memset(positions, -1, sizeof(positions)); return true; }();
+// One group telegram reaches only the channels of one remote.
+uint8_t remoteOf(uint8_t ch) { return config.jaro.ch_remote[ch]; }
 // Passive endpoint estimates for manual/group/received remote commands (no motor sends).
-struct Travel { uint32_t since=0, duration=0; uint8_t target=0; } travel[16];
+struct Travel { uint32_t since=0, duration=0; uint8_t target=0; } travel[MAX_SHUTTERS];
 struct CalibrationSession {
   uint8_t phase = 0, channel = 0, mark = 0; // 1 ready up, 2 up, 3 ready down, 4 down, 5 review
   uint32_t since = 0, lease = 0, token = 0;
@@ -50,7 +53,7 @@ void status() {
   doc["reference"] = config.position.reference;
   doc["notice"] = notice;
   JsonArray channels = doc["channels"].to<JsonArray>();
-  for (uint8_t i=0; i<16; ++i) {
+  for (uint8_t i=0; i<MAX_SHUTTERS; ++i) {
     JsonArray row = channels.add<JsonArray>();
     row.add(config.position.calibration[i].valid()); row.add(positions[i]);
   }
@@ -80,9 +83,9 @@ void status() {
 }
 void cancel(bool stopMotor) {
   clearTargets();
-  uint16_t mask = 0;
+  ShutterMask mask = 0;
   for (auto &move : moves) if (move.active()) {
-    mask |= uint16_t(1) << move.channel;
+    mask |= shutterBit(move.channel);
     setPosition(move.channel,-1); move.cancel();
   }
   if (stopMotor && mask) jaroPositionGroupSend(mask,CMD_STOP);
@@ -95,25 +98,27 @@ void cancel(bool stopMotor) {
 }
 void failure(const char *key) { notice=key; cancel(true); }
 bool available(uint8_t ch) {
-  return ch<16 && config.position.enable && config.jaro.ch_enable[ch] && !setupMode &&
+  return ch<MAX_SHUTTERS && config.position.enable && config.jaro.ch_enable[ch] && !setupMode &&
          !EspSysUtil::OTA::getInstance().isActive();
 }
 // All deadlines are less than 2^31 ms away, including across millis() rollover.
-struct StopGroup { uint16_t mask = 0; uint32_t earliest = 0, at = 0; };
+struct StopGroup { ShutterMask mask = 0; uint32_t earliest = 0, at = 0; };
 StopGroup nextStop(uint32_t now) {
   StopGroup group;
+  uint8_t remote = 0;
   for (const auto &move : moves) if (move.phase == PositionMove::Target) {
     const uint32_t at = move.stopSendAt();
     if (!group.mask || int32_t(at-now) < int32_t(group.earliest-now)) {
-      group.mask = uint16_t(1) << move.channel; group.earliest = at;
+      group.mask = shutterBit(move.channel); group.earliest = at; remote = remoteOf(move.channel);
     }
   }
   if (!group.mask) return group;
   uint32_t span = 0;
-  for (const auto &move : moves) if (move.phase == PositionMove::Target) {
+  // Other remotes' STOPs follow in the next cyclic calls with their own telegram.
+  for (const auto &move : moves) if (move.phase == PositionMove::Target && remoteOf(move.channel) == remote) {
     const uint32_t offset = move.stopSendAt() - group.earliest;
     if (offset <= STOP_WINDOW_MS) {
-      group.mask |= uint16_t(1) << move.channel;
+      group.mask |= shutterBit(move.channel);
       if (offset > span) span = offset;
     }
   }
@@ -145,23 +150,24 @@ void startPending() {
       if (!send(ch,goal>current)) {failure("send_failed");return;}
       moves[ch].beginDirect(ch,goal,current,config.position.calibration[ch],jaroPositionSentAt());
     } else {
-      // Reference starts and endpoints share one telegram per direction.
+      // Reference starts and endpoints share one telegram per direction and remote.
       const bool up=goal>=50;
-      uint16_t mask=0;
+      ShutterMask mask=0;
       for (uint8_t j=i; j<targetCount; ++j) {
         const auto &t=targets[j];
         if (!moves[t.channel].active() && available(t.channel) && shutterPositionReady(t.channel) &&
+            remoteOf(t.channel)==remoteOf(ch) &&
             (config.position.reference || t.goal==0 || t.goal==100) && (t.goal>=50)==up)
-          mask |= uint16_t(1)<<t.channel;
+          mask |= shutterBit(t.channel);
       }
-      for (uint8_t channel=0; channel<16; ++channel) if (mask & (uint16_t(1)<<channel)) {
+      for (uint8_t channel=0; channel<MAX_SHUTTERS; ++channel) if (mask & (shutterBit(channel))) {
         travel[channel].duration=0;setPosition(channel,-1);
       }
       if (!jaroPositionGroupSend(mask,up?CMD_UP:CMD_DOWN)) {failure("send_failed");return;}
       const uint32_t sentAt=jaroPositionSentAt();
       for (uint8_t j=0; j<targetCount;) {
         const auto t=targets[j];
-        if (!(mask & (uint16_t(1)<<t.channel))) {++j;continue;}
+        if (!(mask & (shutterBit(t.channel)))) {++j;continue;}
         popTarget(j);travel[t.channel].duration=0;setPosition(t.channel,-1);
         if (t.goal==0 || t.goal==100) {
           // The motor handles the endpoint; do not keep an automatic STOP owner.
@@ -185,7 +191,7 @@ bool requestTarget(uint8_t ch, uint8_t goal) {
   for(uint8_t i=0; i<targetCount; ++i) if(targets[i].channel==ch) {
     targets[i].goal=goal;notice="";return true;
   }
-  if(targetCount>=16) {notice="queue_full";return false;}
+  if(targetCount>=MAX_SHUTTERS) {notice="queue_full";return false;}
   if(!targetCount) collectedAt=millis();
   targets[targetCount++]={ch,goal};notice="";
   return true;
@@ -193,7 +199,7 @@ bool requestTarget(uint8_t ch, uint8_t goal) {
 }
 
 bool shutterPositionReady(uint8_t ch) {
-  return ch<16 && config.position.enable && config.jaro.ch_enable[ch] && config.position.calibration[ch].valid();
+  return ch<MAX_SHUTTERS && config.position.enable && config.jaro.ch_enable[ch] && config.position.calibration[ch].valid();
 }
 bool shutterPositionTarget(uint8_t ch, const char *payload) {
   if(!payload || !*payload)return false;
@@ -211,29 +217,29 @@ bool shutterPositionBusy() {
   for (const auto &move : moves) if (move.active()) return true;
   return false;
 }
-void shutterPositionManual(uint16_t mask, bool stopMotor) {
+void shutterPositionManual(ShutterMask mask, bool stopMotor) {
   // Manual radio commands cancel automation before their potentially long transmission.
   if (shutterPositionBusy()) cancel(stopMotor);
-  for (uint8_t i=0;i<16;++i) if(mask & (uint16_t(1)<<i)) {travel[i].duration=0;setPosition(i,-1);}
+  for (uint8_t i=0;i<MAX_SHUTTERS;++i) if(mask & (shutterBit(i))) {travel[i].duration=0;setPosition(i,-1);}
   notice=""; dirty=true;
 }
-void shutterPositionRemote(uint16_t mask, JaroCmdType command) {
+void shutterPositionRemote(ShutterMask mask, JaroCmdType command) {
   // A received command has already changed the motor state. Do not override it.
   if (mask) clearTargets(); // Do not resume queued automation after remote operation.
-  for (auto &move : moves) if (move.active() && (mask & (uint16_t(1)<<move.channel))) {
+  for (auto &move : moves) if (move.active() && (mask & (shutterBit(move.channel)))) {
     move.cancel(); setPosition(move.channel,-1);
   }
-  if (cal.phase && (mask & (uint16_t(1)<<cal.channel))) {
+  if (cal.phase && (mask & (shutterBit(cal.channel)))) {
     setPosition(cal.channel,-1);cal.phase=0;
   }
   shutterPositionCommand(mask,command);
   dirty=true;
 }
 void shutterPositionPublish() {
-  for(uint8_t ch=0;ch<16;++ch) if(config.jaro.ch_enable[ch]) mqttSendPosition(ch,positions[ch]);
+  for(uint8_t ch=0;ch<MAX_SHUTTERS;++ch) if(config.jaro.ch_enable[ch]) mqttSendPosition(ch,positions[ch]);
 }
-void shutterPositionCommand(uint16_t mask, JaroCmdType command) {
-  for(uint8_t ch=0;ch<16;++ch) if(mask & (uint16_t(1)<<ch)) {
+void shutterPositionCommand(ShutterMask mask, JaroCmdType command) {
+  for(uint8_t ch=0;ch<MAX_SHUTTERS;++ch) if(mask & (shutterBit(ch))) {
     auto &t=travel[ch];
     const bool endpoint=command==CMD_UP || command==CMD_DOWN;
     const uint8_t target=command==CMD_UP?100:0;
@@ -252,8 +258,8 @@ void shutterPositionCommand(uint16_t mask, JaroCmdType command) {
   }
 }
 void shutterPositionInvalidate(uint8_t ch) {
-  if(ch>=16)return;
-  shutterPositionManual(uint16_t(1)<<ch);
+  if(ch>=MAX_SHUTTERS)return;
+  shutterPositionManual(shutterBit(ch));
   config.position.calibration[ch]=PositionCalibration{};
 }
 void shutterPositionWebCommand(const char *payload) {
@@ -267,7 +273,7 @@ void shutterPositionWebCommand(const char *payload) {
     if(cal.phase && token==cal.token) {cancel(true);notice="cancelled";}
     return;
   }
-  if (!req["c"].is<unsigned int>() || req["c"].as<unsigned int>()>=16) return;
+  if (!req["c"].is<unsigned int>() || req["c"].as<unsigned int>()>=MAX_SHUTTERS) return;
   const uint8_t ch=req["c"];
   if (!available(ch)) {notice="unavailable";dirty=true;return;}
   if (!strcmp(action,"target")) {
@@ -314,7 +320,7 @@ void shutterPositionCyclic() {
     if (move.next(millis())==PositionMove::Complete) setPosition(move.channel,move.target);
     if (move.phase!=previous) dirty=true;
   }
-  for(uint8_t ch=0;ch<16;++ch) {
+  for(uint8_t ch=0;ch<MAX_SHUTTERS;++ch) {
     auto &t=travel[ch];
     if(t.duration && millis()-t.since>=t.duration) {t.duration=0;setPosition(ch,t.target);}
   }
@@ -322,7 +328,7 @@ void shutterPositionCyclic() {
   const auto group=nextStop(dispatchAt);
   if (group.mask && int32_t(dispatchAt-group.at)>=0) {
     if (!jaroPositionGroupSend(group.mask,CMD_STOP)) failure("send_failed");
-    else for (auto &move : moves) if (move.active() && (group.mask & (uint16_t(1)<<move.channel))) {
+    else for (auto &move : moves) if (move.active() && (group.mask & (shutterBit(move.channel)))) {
       setPosition(move.channel,move.target);move.cancel();
     }
     dirty=true;

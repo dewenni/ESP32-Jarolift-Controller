@@ -15,16 +15,38 @@ General Configuration
 #define WIFI_RETRY_HARD_RESET 10 // reset WiFi stack after ~5 minutes
 #define WIFI_RETRY_REBOOT 60     // reboot only after ~30 minutes offline
 
+// Each emulated remote has its own 24-bit base serial and device counter and
+// sends on up to 16 channels. A shutter is one channel of one remote. Shutter
+// numbers (1-based in MQTT, Home Assistant, homee and telnet) are independent
+// of the remote, so shutters 1-16 of older configurations keep their numbers.
+#define MAX_REMOTES 12
+#define REMOTE_CHANNELS 16
+#define MAX_SHUTTERS 32
+#define MAX_GROUPS 12
+#define MAX_TIMERS 6
+
+// One bit per shutter index (not per remote channel).
+typedef uint32_t ShutterMask;
+constexpr ShutterMask shutterBit(uint8_t shutter) { return ShutterMask(1) << shutter; }
+constexpr ShutterMask ALL_SHUTTERS = 0xFFFFFFFFUL;
+
+struct s_cfg_remote {
+  char name[32]{"\0"};
+  uint32_t serial; // 24-bit base serial
+};
+
 struct s_cfg_jaro {
   unsigned long masterMSB;
   unsigned long masterLSB;
   bool learn_mode;
-  uint32_t serial;
-  char ch_name[16][64]{"\0"};
-  bool ch_enable[16];
-  char grp_name[6][64]{"\0"};
-  bool grp_enable[6];
-  uint16_t grp_mask[6];
+  s_cfg_remote remote[MAX_REMOTES];
+  char ch_name[MAX_SHUTTERS][64]{"\0"};
+  bool ch_enable[MAX_SHUTTERS];
+  uint8_t ch_remote[MAX_SHUTTERS];  // 0 .. MAX_REMOTES-1
+  uint8_t ch_channel[MAX_SHUTTERS]; // 0 .. REMOTE_CHANNELS-1
+  char grp_name[MAX_GROUPS][64]{"\0"};
+  bool grp_enable[MAX_GROUPS];
+  ShutterMask grp_mask[MAX_GROUPS];
 };
 
 struct s_cfg_timer {
@@ -40,7 +62,7 @@ struct s_cfg_timer {
   bool friday;
   bool saturday;
   bool sunday;
-  uint16_t grp_mask; // Group mask for included channels
+  ShutterMask grp_mask; // included shutters
   bool use_min_time;
   char min_time_value[6]; // fixed Time value (hh:mm)
   bool use_max_time;
@@ -65,8 +87,18 @@ struct s_cfg_wifi {
   char dns[17];
 };
 
+// Ethernet controller: W5500 on its own SPI bus, or an RMII PHY (LAN8720) on the
+// internal EMAC of the classic ESP32. LAN8720 defaults match the Olimex ESP32-POE.
+enum : uint8_t { ETH_TYPE_W5500 = 0, ETH_TYPE_LAN8720 = 1 };
+
 struct s_cfg_eth {
   bool enable = false;
+  uint8_t type = ETH_TYPE_W5500;
+  int phy_addr = 0;
+  int gpio_power = 12;
+  int gpio_mdc = 23;
+  int gpio_mdio = 18;
+  uint8_t clk_mode = 3; // 0 = GPIO0 in, 1 = GPIO0 out, 2 = GPIO16 out, 3 = GPIO17 out
   char hostname[128];
   bool static_ip = false;
   char ipaddress[17];
@@ -134,7 +166,7 @@ struct s_cfg_homee {
 struct s_cfg_position {
   bool enable = false;
   bool reference = true;
-  PositionCalibration calibration[16];
+  PositionCalibration calibration[MAX_SHUTTERS];
 };
 
 struct s_config {
@@ -151,7 +183,7 @@ struct s_config {
   s_cfg_jaro jaro;
   RemoteMapping remoteMappings[REMOTE_MAPPING_LIMIT];
   s_cfg_position position;
-  s_cfg_timer timer[6];
+  s_cfg_timer timer[MAX_TIMERS];
   s_cfg_geo geo;
   s_cfg_homee homee;
 };
@@ -171,3 +203,4 @@ void configSaveToFile();
 void configLoadFromFile();
 void configInitValue();
 void configGPIO();
+int setupLedPin();

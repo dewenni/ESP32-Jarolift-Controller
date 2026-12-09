@@ -1,0 +1,16 @@
+{
+  "name": "jarolift-webui-components",
+  "private": true,
+  "description": "SolidJS components for the repeated parts of the Jarolift WebUI. Built into web/js/solid_components.js.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "solid-js": "1.9.20"
+  },
+  "devDependencies": {
+    "vite": "8.4.1",
+    "vite-plugin-solid": "2.11.17"
+  }
+}

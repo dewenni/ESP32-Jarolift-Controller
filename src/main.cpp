@@ -120,7 +120,7 @@ void setup() {
 
   // Setup OTA
   ArduinoOTA.onStart([]() {
-    shutterPositionManual(0xffff);
+    shutterPositionManual(ALL_SHUTTERS);
     ESP_LOGI(TAG, "OTA-started");
     wdt.disable(); // disable watchdog timer
     ota.setActive(true);
@@ -206,10 +206,8 @@ void loop() {
 
   if (setupMode) {
     // LED to Signal Setup-Mode
-    if (config.gpio.led_setup <= 0) {
-      digitalWrite(LED_BUILTIN, setupModeTimer.cycleOnOff(100, 500));
-    } else {
-      digitalWrite(config.gpio.led_setup, setupModeTimer.cycleOnOff(100, 500));
+    if (setupLedPin() >= 0) {
+      digitalWrite(setupLedPin(), setupModeTimer.cycleOnOff(100, 500));
     }
   }
 

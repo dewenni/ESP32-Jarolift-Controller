@@ -215,8 +215,8 @@ void mqttDiscoverySetup(bool reset) {
   snprintf(deviceId, sizeof(deviceId), "%s", config.mqtt.ha_device);
   snprintf(swVersion, sizeof(swVersion), "%s", VERSION);
 
-  // Shutter Control 1..16
-  for (int i = 0; i < 16; i++) {
+  // Shutter Control 1..MAX_SHUTTERS
+  for (int i = 0; i < MAX_SHUTTERS; i++) {
     if (config.jaro.ch_enable[i]) {
       char shutter[32];
       snprintf(shutter, sizeof(shutter), "shutter%d", i + 1);
@@ -224,8 +224,8 @@ void mqttDiscoverySetup(bool reset) {
                    shutterPar(i + 1, config.jaro.ch_name[i]));
     }
   }
-  // Group Control 1..6
-  for (int i = 0; i < 6; i++) {
+  // Group Control 1..MAX_GROUPS
+  for (int i = 0; i < MAX_GROUPS; i++) {
     if (config.jaro.grp_enable[i]) {
       char group[32];
       snprintf(group, sizeof(group), "group%d", i + 1);

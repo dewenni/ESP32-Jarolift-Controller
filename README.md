@@ -53,11 +53,11 @@ Communication and control of devices are handled via MQTT, a lightweight and rel
 - **HomeAssistant Integration:**  
 Automatic device discovery in HomeAssistant through MQTT Auto Discovery for seamless integration.
 
-- **Support for up to 16 Roller Shutters:**  
-Control up to 16 roller shutters with ease, all managed through the WebUI and MQTT.
+- **Support for up to 32 Roller Shutters on up to 12 emulated Remotes:**  
+Each emulated remote has its own base serial and device counter and sends on up to 16 channels. Every shutter is assigned to one channel of one remote, all managed through the WebUI and MQTT.
 
-- **Support for up to 6 Roller Shutter Groups:**  
-define shutter groups to control several shutters at once
+- **Support for up to 12 Roller Shutter Groups:**  
+define shutter groups to control several shutters at once, also across different remotes
 
 - **Timer function**  
 stand alone timer function with fixed time, sunrise or sunset as trigger.
@@ -94,6 +94,7 @@ The project home is here: [Project Home](http://www.bastelbudenbuben.de/2017/04/
   - [ESP32](#esp32)
   - [CC1101 433Mhz](#cc1101-433mhz)
   - [Optional: Ethernet Module W5500](#optional-ethernet-module-w5500)
+  - [Optional: Olimex ESP32-POE (LAN8720)](#optional-olimex-esp32-poe-lan8720)
 - [Getting started](#getting-started)
   - [Platform-IO](#platform-io)
   - [ESP-Flash-Tool](#esp-flash-tool)
@@ -103,8 +104,10 @@ The project home is here: [Project Home](http://www.bastelbudenbuben.de/2017/04/
   - [Configuration](#configuration)
   - [Config Import and Export](#config-import-and-export)
     - [Base serial migration](#base-serial-migration)
+    - [Multiple remotes (config version 9)](#multiple-remotes-config-version-9)
   - [Teach-in of roller shutters](#teach-in-of-roller-shutters)
   - [Migration](#migration)
+    - [Migration from FHEM (SIGNALduino / SD_Keeloq)](#migration-from-fhem-signalduino--sd_keeloq)
 - [WebUI](#webui)
   - [Channels](#channels)
   - [Groups](#groups)
@@ -202,6 +205,25 @@ Example for generic ESP32-Mini (Standard SPI port is used by CC1101)
 | INT   | 33   |
 | RST   | 17   |
 
+## Optional: Olimex ESP32-POE (LAN8720)
+
+Boards with a LAN8720 PHY on the internal Ethernet interface of the classic ESP32 are supported as well. Select **LAN8720** under **Settings → Network → Ethernet**; the defaults match the Olimex ESP32-POE (PHY address 0, power GPIO12, MDC 23, MDIO 18, clock output GPIO17). Changes take effect after a restart.
+
+Ethernet permanently uses GPIO 19, 21, 22, 25, 26 and 27 plus clock, MDC, MDIO and power, so the default CC1101 pins cannot be used. On the ESP32-POE the CC1101 can be connected to the UEXT connector:
+
+| CC1101 | GPIO | UEXT pin |
+|--------|------|----------|
+| VCC    | 3.3V | 1        |
+| GND    | GND  | 2        |
+| GDO0   | 4    | 3        |
+| GDO2   | 36   | 4        |
+| MISO   | 15   | 7        |
+| MOSI   | 2    | 8        |
+| SCK    | 14   | 9        |
+| CS     | 5    | 10       |
+
+GPIO 2, 14 and 15 are shared with the microSD slot; leave it empty. GPIO 36 is input-only, which is sufficient for GDO2. GPIO 2 is a boot strapping pin; the CC1101 does not drive it during reset. The onboard setup LED is disabled automatically when its GPIO is wired to the CC1101. The environment `esp32-poe` builds the same firmware with these pins and Ethernet instead of WiFi as defaults for a fresh configuration. Erase the flash before the first upload so the defaults apply; the device then gets its address via DHCP (host name `ESP32-Jarolift`). Later OTA updates can use the regular `esp32` image.
+
 -----
 
 # Getting started
@@ -210,6 +232,7 @@ Example for generic ESP32-Mini (Standard SPI port is used by CC1101)
 
 The software is created with [Visual Studio Code](https://code.visualstudio.com) and the [pioarduino-Plugin](https://github.com/pioarduino/pioarduino-vscode-ide).  
 After installing the software you can clone the project from GitHub or you can download it as zip and open it in PlatformIO.
+The build additionally needs [Node.js](https://nodejs.org) 22 LTS (with npm) for the WebUI components in `web/solid`; PlatformIO runs the npm build automatically.
 Then adapt the `upload_port` and corresponding settings in `platformio.ini` to your USB-to-serial Adapter and upload the code to the ESP.
 
 > [!NOTE]
@@ -298,7 +321,7 @@ Settings are organised into five categories. Within a category, expand the secti
 | **General** | Language, NTP server/time zone and geographic location. Latitude and longitude are used for sunrise/sunset timers. |
 | **Network** | WiFi credentials, optional fixed access point (BSSID), IP configuration and Ethernet/W5500 configuration including SPI GPIOs. |
 | **Integrations** | MQTT broker/topic/credentials, Home Assistant discovery and homee. Home Assistant discovery requires MQTT to be configured and enabled. |
-| **Device** | Global positioning switch, JAROLIFT protocol settings, shutters, groups and GPIO assignment. Configure controller serial/master keys, device counter and learning method here; enable and name shutters, pair motors and define groups. |
+| **Device** | Global positioning switch, JAROLIFT protocol settings, shutters, groups and GPIO assignment. Configure master keys and learning method here, base serial and device counter per emulated remote under **ESP remotes**; enable and name shutters, assign each to a remote and channel, pair motors and define groups. |
 | **Access & maintenance** | Optional WebUI authentication and the separate service password with the Telnet enable switch. See [Access and passwords](#access-and-passwords). |
 
 WiFi offers separate search buttons for **SSID** and **access point/BSSID**. Select a detected entry in the dialog or enter a hidden SSID manually. Leaving BSSID empty allows automatic access-point selection. A fixed BSSID binds the connection to that access point; changing the SSID clears the previous BSSID.
@@ -330,6 +353,12 @@ To compensate for the new shift, the firmware automatically converts the stored 
 The radio identity of all 16 channels is preserved for installations on v2.0.0 or v2.0.1 and for installations before v2.0.0 with a base serial of `0FFFFF` or less. Motors paired on these installations need no new teach-in.
 
 If an installation predates v2.0.0 and used a base serial above `0FFFFF`, some motors may require a new teach-in because the old firmware could generate different keys or incorrect commands. The warning is based on the stored base serial alone, so it also appears when migrating a base serial above that limit from v2.0.0 or v2.0.1.
+
+### Multiple remotes (config version 9)
+
+The controller emulates up to 12 remotes. Each remote has its own name, six-digit base serial and device counter (**Settings → Device → ESP remotes**). Each shutter is assigned to a remote and to one of its 16 channels. Two remotes must not use the same base serial; a remote with base serial `000000` is unused.
+
+When a configuration with `config.version<9` is loaded, the previous base serial becomes remote 1 and its device counter is kept. Shutters 1-16 stay on remote 1, channels 1-16, so existing pairings and MQTT/Home Assistant numbering stay unchanged. Groups and timers may contain shutters of different remotes; the controller sends one group telegram per remote. The migration runs automatically on the first start and on import of an older `config.json`; names, groups, timers, calibration and remote associations are kept. The file additionally keeps the serial of remote 1 in the old field, so after an OTA rollback older firmware still controls shutters 1-16. Older firmware cannot read further remotes, shutters 17-32 or groups 7-12: before a planned downgrade, restore a `config.json` exported before the update.
 
 **Downgrade or OTA rollback.** If you return from v2.0.2 (`config.version=8`) to an older release, wait for the older firmware to start, restore the pre-update `config.json` and restart before operating the shutters. Keep the current transmitter device counter, which is stored separately in flash. For a planned downgrade, record the counter just before switching firmware and verify it after restoring the configuration.
 
@@ -370,17 +399,29 @@ Set up the ESP32 with the GPIO assignments for its CC1101 wiring. Restart the ES
 
 ### Get the right serial number
 
-After updating, manually enter the base serial configured on the **old Jarolift_MQTT controller** under **Settings → Device → JAROLIFT** on the ESP32. Use up to six hex digits without `0x`, for example `12DEAF`. The automatic conversion on update preserves the radio serials already used by the ESP32. Transferring the Jarolift_MQTT radio identity requires this manual step. See [Base serial migration](#base-serial-migration).
+After updating, manually enter the base serial configured on the **old Jarolift_MQTT controller** for remote 1 under **Settings → Device → ESP remotes** on the ESP32. Use up to six hex digits without `0x`, for example `12DEAF`. The automatic conversion on update preserves the radio serials already used by the ESP32. Transferring the Jarolift_MQTT radio identity requires this manual step. See [Base serial migration](#base-serial-migration).
 
 If you cannot read the old base serial, send an individual UP command on **channel 0** from the old controller and read its full radio serial in the ESP32 Logger. Remove `0x` and the last hex digit (the `0` for channel 0), then adjust the leading zeros to get six hex digits. For a received serial of `0x012DEAF0`, enter `12DEAF` as the base serial.
 
 ### Get the right Device Counter
 
-After the last command from the old controller, read its current device counter on its WebUI **System** page. Then switch off the old controller so only the ESP32 sends commands with that radio identity. Copy the exact counter value to **Settings → Device → JAROLIFT → Device Counter**.
+After the last command from the old controller, read its current device counter on its WebUI **System** page. Then switch off the old controller so only the ESP32 sends commands with that radio identity. Copy the exact counter value to **Settings → Device → ESP remotes → Device counter** of the remote that took over the base serial.
 
 ### define the Shutter
 
-Set up and enable the shutters in the same channel order. Old channel `0` corresponds to channel `1` in the ESP32 WebUI, up to old channel `15` on ESP32 channel `16`.
+Set up and enable the shutters in the same channel order on that remote. Old channel `0` corresponds to channel `1` in the ESP32 WebUI, up to old channel `15` on ESP32 channel `16`.
+
+### Migration from FHEM (SIGNALduino / SD_Keeloq)
+
+Each FHEM `SD_Keeloq` device whose `Serial_send` ends in `0` (FHEM requires `00`) can be taken over as one ESP remote without a new teach-in:
+
+1. Enter the FHEM master keys under **Settings → Device → JAROLIFT**.
+2. Create one ESP remote per FHEM device. Enter `Serial_send` unchanged as base serial, for example `000A00`.
+3. Read `counter_send` of the device in FHEM (`fhem.save` or the device readings) and enter it plus a margin of about 16 as device counter.
+4. Assign every shutter to that remote and to the FHEM channel number (`channel` 1-16).
+5. Stop FHEM from sending with the same serial, for example with `attr <device> ignore 1`. Two transmitters with the same serial invalidate each other's counters.
+
+Test each remote with an individual command before removing the FHEM configuration.
 
 Restart the ESP32 and check in the Logger that it loaded the transferred device counter from flash. Then test one previously paired shutter with an individual command. If it does not respond, verify the radio serial for that channel, the master keys and the transferred counter before proceeding.
 
@@ -419,13 +460,13 @@ With positioning disabled globally, the additional position section is hidden. W
 
 ## Groups
 
-Configured groups offer the same UP/STOP/DOWN/SHADE commands for their selected shutters. Percentage targets for groups are not currently supported.
+Configured groups offer the same UP/STOP/DOWN/SHADE commands for their selected shutters. Under **Settings → Device → Groups**, select the shutters by name; they may belong to different remotes. The controller translates the selection into one telegram per remote with that remote's channels. Percentage targets for groups are not currently supported.
 
 <img style="width: 500px;" src="./Doc/webUI_groups.png">
 
 ## Timer
 
-Timers control an individual shutter or a group of shutters. Choose a fixed time, sunrise or sunset, optionally with an offset, plus weekdays and the command. Geographic coordinates are configured under **Settings → General**. The shutter-selection dialog creates the target bitmask automatically.
+Timers control an individual shutter or a group of shutters. Choose a fixed time, sunrise or sunset, optionally with an offset, plus weekdays and the command. Geographic coordinates are configured under **Settings → General**. Shutters are selected by name and may belong to different remotes.
 
 <img style="width: 500px;" src="./Doc/webUI_timer.png">
 
@@ -479,7 +520,7 @@ Keep the calibration page in the foreground. The browser sends a heartbeat; afte
 
 Calibration survives a restart; the current position estimate does not. STOP, SHADE and a restart make the position unknown. With calibrated shutters, manual UP/DOWN assumes the end position only after the full travel time plus reserve. Received commands from assigned original remotes update the same estimate, even without MQTT. Signals that are not received cannot be accounted for.
 
-Up to **16 automatic target runs** can overlap. WebUI, MQTT and Home Assistant also share a RAM queue for up to **16 waiting targets**. New requests are collected for 200 ms; reference runs start together per direction, followed by individually staggered target runs. STOP deadlines within a one-second window share a group STOP, adding up to approximately ±0.5 seconds of planned timing deviation. Upcoming STOPs take priority over further starts. A new target replaces the waiting target for the same shutter without changing its queue position. The WebUI keeps other calibrated shutters usable and marks pending targets with a spinner in the execute button and a compact queued-target label; the queue position is available in the button tooltip. Calibration requires an idle controller and an empty queue. Manual commands have priority, cancel the automatic sequence and discard all waiting targets; there is no automatic restart. Once accepted, a normal percentage run is completed by the ESP even if the browser is closed. Motor learning/unlearning or end-position changes invalidate that shutter's calibration; disabling positioning or starting OTA aborts automatic movement sequences.
+Up to **32 automatic target runs** can overlap. WebUI, MQTT and Home Assistant also share a RAM queue for up to **32 waiting targets**. Reference runs and STOP commands are only grouped for shutters of the same remote. New requests are collected for 200 ms; reference runs start together per direction, followed by individually staggered target runs. STOP deadlines within a one-second window share a group STOP, adding up to approximately ±0.5 seconds of planned timing deviation. Upcoming STOPs take priority over further starts. A new target replaces the waiting target for the same shutter without changing its queue position. The WebUI keeps other calibrated shutters usable and marks pending targets with a spinner in the execute button and a compact queued-target label; the queue position is available in the button tooltip. Calibration requires an idle controller and an empty queue. Manual commands have priority, cancel the automatic sequence and discard all waiting targets; there is no automatic restart. Once accepted, a normal percentage run is completed by the ESP even if the browser is closed. Motor learning/unlearning or end-position changes invalidate that shutter's calibration; disabling positioning or starting OTA aborts automatic movement sequences.
 
 A reference run compensates for an unknown initial position. It cannot protect against an unreceived remote command during the run. Test 25%, 50% and 75% on each calibrated shutter before relying on the estimate.
 
@@ -533,19 +574,19 @@ topic:      ../cmd/restart
 payload:    none
 
 command:    shutter up
-topic:      ../cmd/shutter/1 ... cmd/shutter/16
+topic:      ../cmd/shutter/1 ... cmd/shutter/32
 payload:    {UP, OPEN, 0}
 
 command:    shutter down
-topic:      ../cmd/shutter/1 ... cmd/shutter/16
+topic:      ../cmd/shutter/1 ... cmd/shutter/32
 payload:    {DOWN, CLOSE, 1}
 
 command:    shutter stop
-topic:      ../cmd/shutter/1 ... cmd/shutter/16
+topic:      ../cmd/shutter/1 ... cmd/shutter/32
 payload:    {STOP, 2}
 
 command:    shutter shade
-topic:      ../cmd/shutter/1 ... cmd/shutter/16
+topic:      ../cmd/shutter/1 ... cmd/shutter/32
 payload:    {SHADE, 3}
 
 ```
@@ -558,19 +599,19 @@ To control shutters a group you can use the following mqtt commands.
 ```text
 
 command:    group up
-topic:      ../cmd/group/1 ... cmd/group/6
+topic:      ../cmd/group/1 ... cmd/group/12
 payload:    {UP, OPEN, 0}
 
 command:    group down
-topic:      ../cmd/group/1 ... cmd/group/6
+topic:      ../cmd/group/1 ... cmd/group/12
 payload:    {DOWN, CLOSE, 1}
 
 command:    group stop
-topic:      ../cmd/group/1 ... cmd/group/6
+topic:      ../cmd/group/1 ... cmd/group/12
 payload:    {STOP, 2}
 
 command:    group shade
-topic:      ../cmd/group/1 ... cmd/group/6
+topic:      ../cmd/group/1 ... cmd/group/12
 payload:    {SHADE, 3}
 
 ```
@@ -578,10 +619,10 @@ payload:    {SHADE, 3}
 ### Group with bitmask
 
 You can also use a generic group command and provide the bitmask to select the shutters directly.  
-The bitmask is a 16-bit number, with the least significant bit (on the right) representing channel 1.  
-A set bit means that the channel belongs to this group.  
+The bitmask is a 32-bit number, with the least significant bit (on the right) representing shutter 1.  
+A set bit means that the shutter belongs to this group. Shutters of different remotes may be combined.  
 
-**Example**: `0000000000010101` means that channels 1, 3, and 5 belong to this group.
+**Example**: `0000000000010101` means that shutters 1, 3, and 5 belong to this group.
 
 As payload, you can use three different formats to represent the same bitmask:
 
@@ -620,15 +661,15 @@ The status is an estimate without motor feedback. Calibrated shutters assume a m
 ```text
 
 Status:     Shutter OPEN
-topic:      ../status/shutter/1 ... status/shutter/16
+topic:      ../status/shutter/1 ... status/shutter/32
 payload:    {100}
 
 Status:     Shutter CLOSED
-topic:      ../status/shutter/1 ... status/shutter/16
+topic:      ../status/shutter/1 ... status/shutter/32
 payload:    {0}
 
 Status:     Shutter SHADE
-topic:      ../status/shutter/1 ... status/shutter/16
+topic:      ../status/shutter/1 ... status/shutter/32
 payload:    {None}
 ```
 
@@ -637,7 +678,7 @@ payload:    {None}
 
 ### Percentage targets / Home Assistant
 
-With positioning enabled globally and valid channel calibration, `../cmd/position/1` through `/16` accept integer opening targets from 0 (closed) to 100 (open), without retain. The same reference setting as the WebUI is used. Discovery automatically adds percentage control for eligible channels and removes it when disabled or uncalibrated. OPEN/CLOSE/STOP remain available; group percentage moves are not included.
+With positioning enabled globally and valid channel calibration, `../cmd/position/1` through `/32` accept integer opening targets from 0 (closed) to 100 (open), without retain. The same reference setting as the WebUI is used. Discovery automatically adds percentage control for eligible channels and removes it when disabled or uncalibrated. OPEN/CLOSE/STOP remain available; group percentage moves are not included.
 
 ### Remotes
 

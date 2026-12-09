@@ -39,7 +39,7 @@ const user_translations = {
   help_remote_delete: {"de": "Löschen entfernt nur die Beziehung zum ausgewählten Rollladen. Andere Zuordnungen und die echte Motor-Anlernung bleiben erhalten. Erneutes Erfassen einer bekannten Quelle erlaubt das Ändern ihres gemeinsamen Namens.", "en": "Delete removes only the relationship to the selected shutter. Other mappings and actual motor pairing remain intact. Capture a known source again to change its shared name."},
   help_remotes: {"de": "Originalfernbedienungen zuordnen", "en": "Register original remotes"},
   help_groups: {"de": "Gruppen steuern mehrere ausgewählte Rollläden gemeinsam mit AUF, STOP, AB oder SCHATTEN. Prozentziele für Gruppen sind derzeit nicht vorgesehen.", "en": "Groups operate selected shutters together with UP, STOP, DOWN or SHADE. Group percentage targets are not currently supported."},
-  help_timer: {"de": "Im Timer Wochentage, Befehl und Rollläden auswählen. Als Zeitgeber stehen Uhrzeit, Sonnenaufgang und Sonnenuntergang mit optionalem Versatz bereit. Die Rollladenauswahl erzeugt die Bitmaske automatisch.", "en": "Select weekdays, command and shutters in the timer. Triggers include a fixed time, sunrise and sunset with an optional offset. The shutter selection creates the bitmask automatically."},
+  help_timer: {"de": "Im Timer Wochentage, Befehl und Rollläden auswählen. Als Zeitgeber stehen Uhrzeit, Sonnenaufgang und Sonnenuntergang mit optionalem Versatz bereit. Rollläden verschiedener Fernbedienungen dürfen gemischt werden.", "en": "Select weekdays, command and shutters in the timer. Triggers include a fixed time, sunrise and sunset with an optional offset. Shutters of different remotes may be mixed."},
   help_timer_location: {"de": "Für Sonnenzeiten unter Einstellungen → Allgemein die geografische Lage und unter NTP die Zeitzone prüfen. Die Ausführung benötigt eine gültige Gerätezeit.", "en": "For sun times, check the geographic location under Settings → General and the time zone under NTP. Execution requires a valid device time."},
   help_timers: {"de": "Zu den Timern", "en": "Go to timers"},
   help_timer_groups: {"de": "Timer und Gruppen", "en": "Timers and groups"},
@@ -55,7 +55,7 @@ const user_translations = {
   help_missing: {"de": "Keine Prozentsteuerung sichtbar", "en": "No percentage controls"},
   help_missing_answer: {"de": "Globalen Schalter unter Gerät sowie Aktivierung und Kalibrierung dieses Rollladens prüfen. Nach Endlagen- oder Motor-Anlernbefehlen ist erneut zu kalibrieren.", "en": "Check the global switch under Device and this shutter’s activation and calibration. Recalibrate after end-position or motor-pairing commands."},
   help_busy: {"de": "Ziel wird nicht angenommen", "en": "Target is rejected"},
-  help_busy_answer: {"de": "Es fährt immer nur ein Rollladen automatisch. Bis zu 16 weitere Ziele warten im Puffer; ein neuer Sollwert ersetzt den wartenden Wert desselben Rollladens. Während einer Kalibrierung, im Setup-Mode, bei OTA oder anstehenden manuellen Funkbefehlen werden keine Ziele angenommen.", "en": "One shutter moves automatically at a time. Up to 16 further targets wait in a queue; a new target replaces the pending value for the same shutter. Calibration, Setup Mode, OTA or pending manual radio commands prevent accepting targets."},
+  help_busy_answer: {"de": "Es fährt immer nur ein Rollladen automatisch. Bis zu 32 weitere Ziele warten im Puffer; ein neuer Sollwert ersetzt den wartenden Wert desselben Rollladens. Während einer Kalibrierung, im Setup-Mode, bei OTA oder anstehenden manuellen Funkbefehlen werden keine Ziele angenommen.", "en": "One shutter moves automatically at a time. Up to 32 further targets wait in a queue; a new target replaces the pending value for the same shutter. Calibration, Setup Mode, OTA or pending manual radio commands prevent accepting targets."},
   help_rf: {"de": "Fernbedienung fehlt oder falscher Status", "en": "Remote missing or wrong status"},
   help_rf_answer: {"de": "Einzelkanal in der Nähe des ESP testen, Masterkeys und Zuordnung prüfen. Im Logbuch DEBUG für die Pulsauswertung wählen. Mehrere Meldungen pro Tastendruck können normale Wiederholungen sein. Nicht empfangene Funkbefehle und lokale Taster bleiben unbemerkt.", "en": "Test a single channel near the ESP and check master keys and mappings. Select DEBUG in the Logger for pulse diagnostics. Multiple messages per press may be normal repetitions. Missed radio commands and local switches remain unobserved."},
   help_network: {"de": "MQTT oder Home Assistant nicht verbunden", "en": "MQTT or Home Assistant not connected"},
@@ -63,7 +63,7 @@ const user_translations = {
   help_system: {"de": "Zum Systemstatus", "en": "Go to System"},
   help_logger: {"de": "Zum Logbuch", "en": "Go to Logger"},
   help_problems: {"de": "Probleme eingrenzen", "en": "Troubleshoot"},
-  help_mqtt_reference: {"de": "N steht für Rollladen 1–16, G für Gruppe 1–6. Befehle ohne Retain senden. Statusmeldungen sind retained und enthalten eine Schätzung, keine Motorrückmeldung.", "en": "N is shutter 1–16, G is group 1–6. Send commands without retain. Status messages are retained and contain an estimate, not motor feedback."},
+  help_mqtt_reference: {"de": "N steht für Rollladen 1–32, G für Gruppe 1–12. Befehle ohne Retain senden. Statusmeldungen sind retained und enthalten eine Schätzung, keine Motorrückmeldung.", "en": "N is shutter 1–32, G is group 1–12. Send commands without retain. Status messages are retained and contain an estimate, not motor feedback."},
   help_topic: {"de": "Topic", "en": "Topic"},
   help_payload: {"de": "Payload / Bedeutung", "en": "Payload / meaning"},
   help_shutter_payload: {"de": "UP / OPEN / 0 · DOWN / CLOSE / 1 · STOP / 2 · SHADE / 3", "en": "UP / OPEN / 0 · DOWN / CLOSE / 1 · STOP / 2 · SHADE / 3"},
@@ -213,6 +213,13 @@ const user_translations = {
   info_export: { de: "Exportieren", en: "Export" },
   info_show: { de: "Anzeigen", en: "Show" },
   info_ethernet: { de: "Ethernet", en: "Ethernet" },
+  eth_controller: { de: "Ethernet-Controller", en: "Ethernet controller" },
+  eth_phy_addr: { de: "PHY-Adresse", en: "PHY address" },
+  eth_clk_mode: { de: "RMII-Takt", en: "RMII clock" },
+  info_eth_lan8720: {
+    de: "LAN8720 funktioniert nur mit dem klassischen ESP32. Die Voreinstellung passt zum Olimex ESP32-POE (PHY 0, Power GPIO12, MDC 23, MDIO 18, Takt GPIO17). Ethernet belegt fest GPIO 19, 21, 22, 25, 26, 27 sowie Takt, MDC, MDIO und Power. Das CC1101 muss auf andere Pins, beim ESP32-POE z.B. über UEXT: SCK 14, MISO 15, MOSI 2, CS 5, GDO0 4, GDO2 36. Änderungen werden nach einem Neustart wirksam.",
+    en: "LAN8720 works only on the classic ESP32. The defaults match the Olimex ESP32-POE (PHY 0, power GPIO12, MDC 23, MDIO 18, clock GPIO17). Ethernet always uses GPIO 19, 21, 22, 25, 26, 27 plus clock, MDC, MDIO and power. The CC1101 needs other pins, on the ESP32-POE e.g. via UEXT: SCK 14, MISO 15, MOSI 2, CS 5, GDO0 4, GDO2 36. Changes take effect after a restart.",
+  },
   info_memory: { de: "Speicher", en: "Memory" },
   info_tools_subtitle: { de: "Firmware und Konfigurationsverwaltung", en: "Firmware and configuration management" },
   info_log_subtitle: { de: "Ereignisse und Fehlersuche", en: "Events and troubleshooting" },
@@ -317,6 +324,22 @@ const user_translations = {
     de: "Hier können Sie die Integration in homee konfigurieren. Wenn Sie die homee-Integration aktivieren, kann der ESP32 über die homee-App gesteuert werden. ",
     en: "Here you can configure the integration with homee. If you enable the homee integration, the ESP32 can be controlled via the homee app.",
   },
+  esp_remotes: {
+    de: "ESP-Fernbedienungen",
+    en: "ESP remotes",
+  },
+  remote: {
+    de: "Fernbedienung",
+    en: "Remote",
+  },
+  device_counter: {
+    de: "Device Counter",
+    en: "Device counter",
+  },
+  info_remotes: {
+    de: "Der ESP kann bis zu 12 Fernbedienungen mit je 16 Kanälen nachbilden. Jede hat eine eigene Seriennummer und einen eigenen Zähler. Unter „Rolladen“ wird jeder Rolladen einer Fernbedienung und einem Kanal zugeordnet. Gruppen und Timer dürfen Rollläden verschiedener Fernbedienungen enthalten; dann wird je Fernbedienung ein Gruppentelegramm gesendet.",
+    en: "The ESP can emulate up to 12 remotes with 16 channels each. Each has its own serial number and counter. Under “Shutter”, every shutter is assigned to a remote and a channel. Groups and timers may contain shutters of different remotes; one group telegram is then sent per remote.",
+  },
   serial_nr: {
     de: "Seriennummer",
     en: "serial number",
@@ -329,29 +352,25 @@ const user_translations = {
     de: "anlernen",
     en: "learn",
   },
-  channel: {
-    de: "Kanal",
-    en: "Channel",
-  },
   info_leanmode: {
     de: "Der neue Lernmodus ist für Empfänger neuer als 2010, die eine Lernsequenz haben, bei der die Tasten UP+DOWN gleichzeitig gedrückt werden und dann die Taste STOP. Die alte Lernmethode für Empfänger, die vor 2010 hergestellt wurden, verwendet eine spezielle LEARN-Taste.",
     en: "new learn mode is for receivers newer than 2010, which have a learning sequence of buttons UP+DOWN pressed simultaneously, then press STOP. the old learn method for receivers manufactured before 2010 uses a special LEARN button.",
   },
   info_serial: {
-    de: "Die sechsstellige Hex-Basisseriennummer und der Kanalindex ergeben zusammen die Funkseriennummer. Eine manuelle Änderung der Basisseriennummer ändert die Funkseriennummern aller Kanäle. ACHTUNG: alle Empfänger müssen danach (erneut) eingelernt werden und der Device Counter muss zurückgesetzt werden! Bei der automatischen Migration bleiben die Funkseriennummern regulär funktionierender Installationen erhalten. Erneutes Anlernen und Zurücksetzen sind dann nicht erforderlich.",
-    en: "The six-digit hex base serial and the channel index together form the radio serial number. Manually changing the base serial changes the radio serial numbers of all channels. ATTENTION: all receivers must then be learned (again) and the device counter must be reset! Automatic migration preserves radio serial numbers for working installations. Those installations can continue using the current counter and paired receivers.",
+    de: "Die sechsstellige Hex-Basisseriennummer einer Fernbedienung und der Kanal (1–16) ergeben zusammen die Funkseriennummer. Jede Fernbedienung braucht eine eigene Basisseriennummer. Eine Änderung ändert die Funkseriennummern aller Kanäle dieser Fernbedienung. ACHTUNG: die betroffenen Empfänger müssen danach (erneut) eingelernt werden und der Device Counter dieser Fernbedienung muss passen! Wird eine Fernbedienung aus FHEM (SD_Keeloq) übernommen, hier deren Attribut Serial_send unverändert eintragen.",
+    en: "A remote's six-digit hex base serial and the channel (1–16) together form the radio serial number. Every remote needs its own base serial. Changing it changes the radio serial numbers of all channels of this remote. ATTENTION: the affected receivers must then be learned (again) and this remote's device counter must match! When taking over a remote from FHEM (SD_Keeloq), enter its Serial_send attribute unchanged.",
   },
   info_devcnt: {
-    de: "Der Zähler wird zusammen mit jedem Datagramm über den Funk gesendet. Er beginnt bei null und wird bei jedem Datagramm inkrementiert. Jeder empfänger hört die empfangenen Datagramme ab und zeichnet den Zähler des Senders auf. Wenn der Zähler des Senders und des Empfängers zu sehr voneinander abweichen, müssen Sie den Empfänger neu anlernen. Um dies zu vermeiden, wenn Sie einen Dongle austauschen (oder wenn ein Update schief geht), können Sie hier einen Zähler ungleich null eingeben. ACHTUNG: lassen Sie die Finger davon, wenn Sie die Wirkung nicht verstehen, Sie riskieren, dass Sie alle Ihre Empfänger (wieder) neu anlernen müssen!",
-    en: "the device counter is send together with every datagram over the radio. beginning with zero, it is incremented on every datagram. each receiver listens to received datagrams and records the sender's device counter. when the sender's and receiver's device counter differ too much, you must re-learn the receiver. to avoid this when replacing a dongle (or when an update goes wrong) you can enter a non-zero device counter here. ATTENTION: don't touch this if you don't understand the effect, you risk to re-learn all your receivers (again)!",
+    de: "Jede Fernbedienung hat einen eigenen Zähler, der mit jedem Datagramm über Funk gesendet und danach erhöht wird. Jeder Empfänger merkt sich den Zähler seiner Fernbedienung. Weichen Sender und Empfänger zu weit voneinander ab, muss der Empfänger neu angelernt werden. Beim Austausch eines Dongles oder bei der Übernahme aus FHEM (Reading counter_send) hier einen etwas höheren Zähler eintragen. ACHTUNG: einen niedrigeren Wert als den zuletzt gesendeten ignorieren die Empfänger!",
+    en: "Every remote has its own counter, sent with every datagram and incremented afterwards. Each receiver records the counter of its remote. When sender and receiver differ too much, the receiver must be re-learned. When replacing a dongle or taking over from FHEM (reading counter_send), enter a slightly higher counter here. ATTENTION: receivers ignore a value lower than the last one sent!",
   },
   info_groups: {
-    de: "Hier können OPTIONAL zusätzlich Gruppen definiert werden. Eine Gruppe kann mehrere Rolladen gleichzeitig steuern. Über die Bitmaske wird festgelegt, welche Kanäle zu dieser Gruppe gehören.",
-    en: "Here you can OPTIONALLY define additional groups. A group can control multiple blinds at the same time. The bitmask determines which channels belong to this group.",
+    de: "Hier können OPTIONAL zusätzlich Gruppen definiert werden. Eine Gruppe kann mehrere Rolladen gleichzeitig steuern. Die Rollläden der Gruppe werden einfach ausgewählt und dürfen zu verschiedenen Fernbedienungen gehören; der ESP sendet dann automatisch je Fernbedienung einen eigenen Befehl.",
+    en: "Here you can OPTIONALLY define additional groups. A group can control multiple blinds at the same time. Simply select the shutters of the group; they may belong to different remotes, and the ESP automatically sends one command per remote.",
   },
   info_shutters: {
-    de: "Hier müssen die Rolladen angelernt und definiert werden, die mit dem ESP32 gesteuert werden sollen.",
-    en: "Here you must define the blinds that should be controlled by the ESP32.",
+    de: "Hier werden die Rolladen definiert und angelernt, die mit dem ESP32 gesteuert werden sollen. Jeder Rolladen ist ein Kanal einer Fernbedienung; seine Nummer gilt für MQTT, Home Assistant und homee.",
+    en: "Here you define and learn the blinds that should be controlled by the ESP32. Every shutter is one channel of one remote; its number is used for MQTT, Home Assistant and homee.",
   },
   info_gpios: {
     de: "Hier müssen die GPIOs definiert werden, an denen das CC1101 Funkmodul angeschlossen ist. Dies ist abhängig von Ihrem Hardware-Setup.",
@@ -385,18 +404,13 @@ const user_translations = {
     de: "Name",
     en: "Name",
   },
-  mask: {
-    de: "Bitmaske",
-    en: "Bitmask",
-  },
-  mask_help: {
-    de: "In diesem Feld wird über eine Bitmaske festgelegt, welche Kanäle zu dieser Gruppe gehören.\nDie Bitmaske ist eine 16-Bit-Zahl, wobei das niederwertigste Bit (rechts) den Kanal 1 repräsentiert. \nEin gesetztes Bit bedeutet, dass der Kanal zu dieser Gruppe gehört.\n\nBeispiel: 0000000000010101 bedeutet, dass die Kanäle 1, 3 und 5 zu dieser Gruppe gehören.",
-    en: "In this field, a bitmask is used to determine which channels belong to this group.\nThe bitmask is a 16-bit number, with the least significant bit (right) representing channel 1.\nA set bit means that the channel belongs to this group.\n\nExample: 0000000000010101 means that channels 1, 3 and 5 belong to this group.",
-  },
   bitmask_wizard: {
-    de: "Auswahl Assistent",
-    en: "Selection Wizard",
+    de: "Rollläden auswählen",
+    en: "Select shutters",
   },
+  select_shutters: { de: "Auswählen", en: "Select" },
+  selected_shutters: { de: "Rollläden", en: "Shutters" },
+  no_shutters: { de: "Keine Rollläden ausgewählt", en: "No shutters selected" },
   sunrise: {
     de: "Sonnenaufgang",
     en: "sunrise",
@@ -542,3 +556,10 @@ const user_translations = {
     en: "unlearn",
   },
 };
+
+// Returns a translation key for a data-i18n attribute set from JavaScript
+// (SolidJS components in web/solid); localizePage() translates it. The table
+// lookup lets EspWebUI's checkText.py report keys missing from these tables.
+function i18nKey(key) {
+  return (lib_translations[key] || user_translations[key]) && key;
+}

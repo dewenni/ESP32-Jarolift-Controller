@@ -33,6 +33,8 @@ constexpr const char *CC1101_NOT_FOUND[] = {"Fehler: CC1101 Modul ist nicht verb
 constexpr const char *JARO_KEYS_INVALID[] = {"Fehler: Jarolift Keys ungültig!", "Error: Jarolift keys invalid!"};
 constexpr const char *SERIAL_INVALID[] = {"Die Basisseriennummer benötigt 1 bis 6 Hex-Ziffern.",
                                           "The base serial requires 1 to 6 hex digits."};
+constexpr const char *SETUP_MODE_NO_RADIO[] = {"Setup-Mode: Funk ist aus. Netzwerk speichern und neu starten, dann steuern.",
+                                               "Setup mode: radio is off. Save the network settings and restart to control shutters."};
 constexpr const char *SHUTTER_CMD_UP[] = {"Rolladen AUF", "Shutter UP"};
 constexpr const char *SHUTTER_CMD_DOWN[] = {"Rolladen ZU", "Shutter DOWN"};
 constexpr const char *SHUTTER_CMD_STOP[] = {"Rolladen STOP", "Shutter STOP"};

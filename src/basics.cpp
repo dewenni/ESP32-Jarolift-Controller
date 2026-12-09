@@ -6,10 +6,7 @@
 #include <SPI.h>
 #include <basics.h>
 
-#ifndef ETH_PHY_TYPE
-#define ETH_PHY_TYPE ETH_PHY_W5500
-#define ETH_PHY_ADDR 1
-#endif
+#define ETH_W5500_PHY_ADDR 1
 
 /* P R O T O T Y P E S ********************************************************/
 void ntpSetup();
@@ -88,16 +85,30 @@ void onEthEvent(arduino_event_id_t event, arduino_event_info_t info) {
  * *******************************************************************/
 void setupETH() {
 
-  pinMode(config.eth.gpio_irq, INPUT_PULLUP);
-  pinMode(config.eth.gpio_rst, OUTPUT);
-
   Network.onEvent(onEthEvent);
 
-  // Global SPI is used for CC1101 -> use second class and GPIO for Ethernet
-  SPI_2 = new SPIClass(HSPI);
-  SPI_2->begin(config.eth.gpio_sck, config.eth.gpio_miso, config.eth.gpio_mosi);
-  SPI_2->setFrequency(SPI_MASTER_FREQ_8M);
-  ETH.begin(ETH_PHY_TYPE, ETH_PHY_ADDR, config.eth.gpio_cs, config.eth.gpio_irq, config.eth.gpio_rst, *SPI_2);
+  if (config.eth.type == ETH_TYPE_LAN8720) {
+#if CONFIG_ETH_USE_ESP32_EMAC
+    // RMII PHY on the internal EMAC (e.g. Olimex ESP32-POE); SPI stays free for the CC1101.
+    if (!ETH.begin(ETH_PHY_LAN8720, config.eth.phy_addr, config.eth.gpio_mdc, config.eth.gpio_mdio, config.eth.gpio_power,
+                   (eth_clock_mode_t)(config.eth.clk_mode & 3))) {
+      ESP_LOGE(TAG, "LAN8720 Ethernet could not be started");
+      return;
+    }
+#else
+    ESP_LOGE(TAG, "LAN8720 Ethernet requires a classic ESP32");
+    return;
+#endif
+  } else {
+    pinMode(config.eth.gpio_irq, INPUT_PULLUP);
+    pinMode(config.eth.gpio_rst, OUTPUT);
+
+    // Global SPI is used for CC1101 -> use second class and GPIO for Ethernet
+    SPI_2 = new SPIClass(HSPI);
+    SPI_2->begin(config.eth.gpio_sck, config.eth.gpio_miso, config.eth.gpio_mosi);
+    SPI_2->setFrequency(SPI_MASTER_FREQ_8M);
+    ETH.begin(ETH_PHY_W5500, ETH_W5500_PHY_ADDR, config.eth.gpio_cs, config.eth.gpio_irq, config.eth.gpio_rst, *SPI_2);
+  }
 
   if (config.eth.static_ip) {
     ETH.config(IPAddress(config.eth.ipaddress), IPAddress(config.eth.gateway), IPAddress(config.eth.subnet), IPAddress(config.eth.dns));

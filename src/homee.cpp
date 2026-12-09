@@ -17,10 +17,10 @@ static const char *TAG = "HOMEE"; // LOG TAG
 
 virtualHomee vhih;
 
-static nodeAttributes *homeeUpDownAttr[16] = {nullptr};
-static nodeAttributes *homeeShadeAttr[16] = {nullptr};
-static bool shadeResetPending[16] = {false};
-static unsigned long shadeResetAt[16] = {0};
+static nodeAttributes *homeeUpDownAttr[MAX_SHUTTERS] = {nullptr};
+static nodeAttributes *homeeShadeAttr[MAX_SHUTTERS] = {nullptr};
+static bool shadeResetPending[MAX_SHUTTERS] = {false};
+static unsigned long shadeResetAt[MAX_SHUTTERS] = {0};
 
 /**
  * *******************************************************************
@@ -43,7 +43,7 @@ static double firmwareVersionAsDouble() {
  * *******************************************************************/
 static void homeeCallbackUpDown(nodeAttributes *a) {
   int channel = (a->getId() - HOMEE_ATTR_ID_BASE) / 10;
-  if (channel < 0 || channel >= 16) {
+  if (channel < 0 || channel >= MAX_SHUTTERS) {
     return;
   }
 
@@ -68,7 +68,7 @@ static void homeeCallbackUpDown(nodeAttributes *a) {
  * *******************************************************************/
 static void homeeCallbackShade(nodeAttributes *a) {
   int channel = (a->getId() - HOMEE_ATTR_ID_BASE) / 10;
-  if (channel < 0 || channel >= 16) {
+  if (channel < 0 || channel >= MAX_SHUTTERS) {
     return;
   }
 
@@ -98,7 +98,7 @@ void homeeSetup() {
 
   vhih.setHomeeId(config.wifi.hostname);
 
-  for (int i = 0; i < 16; i++) {
+  for (int i = 0; i < MAX_SHUTTERS; i++) {
     if (!config.jaro.ch_enable[i]) {
       continue;
     }
@@ -154,7 +154,7 @@ void homeeCyclic() {
   }
 
   unsigned long now = millis();
-  for (int i = 0; i < 16; i++) {
+  for (int i = 0; i < MAX_SHUTTERS; i++) {
     if (shadeResetPending[i] && (long)(now - shadeResetAt[i]) >= 0) {
       vhih.updateAttributeValue(homeeShadeAttr[i], 0);
       shadeResetPending[i] = false;

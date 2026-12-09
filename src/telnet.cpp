@@ -248,7 +248,7 @@ void cmdShutter(char param[MAX_PAR][MAX_CHAR]) {
 
   if (strlen(param[1]) > 0) {
     channel = atoi(param[1]);
-    if (channel < 1 || channel > 16) {
+    if (channel < 1 || channel > MAX_SHUTTERS) {
       telnet.println("invalid channel");
       return;
     }
@@ -277,7 +277,7 @@ void cmdGroup(char param[MAX_PAR][MAX_CHAR]) {
 
   if (strlen(param[1]) > 0) {
     group = atoi(param[1]);
-    if (group < 1 || group > 6) {
+    if (group < 1 || group > MAX_GROUPS) {
       telnet.println("invalid channel");
       return;
     }

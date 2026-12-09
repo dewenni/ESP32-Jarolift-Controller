@@ -25,7 +25,7 @@ static muTimer otaProgessTimer = muTimer(); // timer to refresh other values
 
 static char tmpMessage[300] = {'\0'};
 static bool refreshRequest = false;
-static uint16_t devCntNew, devCntOld = 0;
+static uint16_t devCntOld[MAX_REMOTES] = {0};
 static JsonDocument jsonDoc;
 static int logLine, logIdx = 0;
 static bool logReadActive = false;
@@ -167,11 +167,15 @@ void updateSystemInfoElements() {
   getUptime(uptimeStr, sizeof(uptimeStr));
   webUI.addJson(jsonDoc, "p09_uptime", uptimeStr);
 
-  // Device Counter
-  devCntNew = jaroGetDevCnt();
-  if (devCntNew != devCntOld) {
-    devCntOld = devCntNew;
-    webUI.addJson(jsonDoc, "p12_jaro_devcnt", devCntNew);
+  // Device Counter of every remote (only changed values)
+  for (uint8_t r = 0; r < MAX_REMOTES; r++) {
+    const uint16_t devCnt = jaroGetDevCnt(r);
+    if (devCnt != devCntOld[r]) {
+      devCntOld[r] = devCnt;
+      char id[24];
+      snprintf(id, sizeof(id), "p12_jaro_devcnt_%u", r);
+      webUI.addJson(jsonDoc, id, devCnt);
+    }
   }
 
   // act Time
@@ -200,7 +204,11 @@ void updateSystemInfoElementsStatic() {
   // restart reason
   webUI.addJson(jsonDoc, "p09_restart_reason", EspSysUtil::RestartReason::get());
 
-  webUI.addJson(jsonDoc, "p12_jaro_devcnt", jaroGetDevCnt());
+  for (uint8_t r = 0; r < MAX_REMOTES; r++) {
+    char id[24];
+    snprintf(id, sizeof(id), "p12_jaro_devcnt_%u", r);
+    webUI.addJson(jsonDoc, id, jaroGetDevCnt(r));
+  }
 
   // Homee
   webUI.addJson(jsonDoc, "p12_homee_name", config.wifi.hostname);
@@ -368,7 +376,7 @@ void processGitHubUpdate() {
     startGitHubUpdate = false;
     if (!gitReleaseReady) return;
     gitReleaseReady = false;
-    shutterPositionManual(0xffff);
+    shutterPositionManual(ALL_SHUTTERS);
     ghSetProgressCallback(otaProgressCallback);
     webUI.wsUpdateWebText("p11_git_progress", 0L, false);
     webUI.wsUpdateWebText("p11_git_state", "updating", false);

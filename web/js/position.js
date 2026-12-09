@@ -48,7 +48,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const bar=$("p04_position_steps");bar.replaceChildren();
     [positionText("pos_prepare"),positionText("pos_up"),positionText("pos_down"),positionText("pos_review")].forEach((label,i)=>bar.append(el("span",label,i===active?"active":"")));
   }
-  const widgets = Array.from({ length: 16 }, (_, c) => {
+  // One widget per shutter (MAX_SHUTTERS in include/config.h).
+  const widgets = Array.from({ length: 32 }, (_, c) => {
     const name = $("p01_jaro_ch_name_" + c);
     const box = el("div", undefined, "position-control");box.hidden=true;
     const label = el("p", "", "info-text"), row = el("div", undefined, "position-actions");

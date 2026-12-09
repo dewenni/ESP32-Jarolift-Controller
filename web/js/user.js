@@ -135,88 +135,93 @@ document.addEventListener("DOMContentLoaded", function () {
   autoRefreshLog();
 });
 
-// open bitmask help dialog
-function openGrpMaskHelp(button) {
-  const dialog = document.getElementById("p12_bitmask_dialog");
-  if (dialog) {
-    dialog.showModal();
-  } else {
-    console.error("Dialog mit ID 'p12_bitmask_dialog' wurde nicht gefunden.");
+// Shutter masks: MAX_SHUTTERS in include/config.h.
+const MASK_BITS = 32;
+
+let shutterPickerInput = null; // hidden mask input of the group/timer being edited
+
+function shutterText(key) {
+  return user_translations[key]?.[document.getElementById("cfg_lang")?.value === "1" ? "en" : "de"] || key;
+}
+
+function maskOf(input) {
+  return parseInt(input.value || "0", 2) >>> 0;
+}
+
+// Show the names of the selected shutters next to the hidden mask input.
+function renderShutterSelection(input) {
+  const chips = input.parentElement?.querySelector(".shutter-chips");
+  if (!chips) return;
+  const mask = maskOf(input);
+  chips.replaceChildren();
+  for (let i = 0; i < MASK_BITS; i++) {
+    if (((mask >>> i) & 1) === 0) continue;
+    const chip = document.createElement("span");
+    chip.textContent = document.getElementById(`cfg_jaro_ch_name_${i}`)?.value.trim() || `${shutterText("shutter")} ${i + 1}`;
+    chips.append(chip);
+  }
+  if (!chips.childElementCount) {
+    const empty = document.createElement("span");
+    empty.className = "shutter-chips-empty";
+    empty.textContent = shutterText("no_shutters");
+    chips.append(empty);
   }
 }
 
-// close bitmask help dialog
-function closeGrpMaskHelp() {
-  const dialog = document.getElementById("p12_bitmask_dialog");
-  if (dialog) {
-    dialog.close();
-  } else {
-    console.error("Dialog mit ID 'p12_bitmask_dialog' wurde nicht gefunden.");
+function renderShutterSelections() {
+  document.querySelectorAll(".bitmask-input").forEach(renderShutterSelection);
+}
+
+// Shutter picker for groups and timers; only enabled shutters are listed.
+function openShutterPicker(inputId) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  shutterPickerInput = input;
+  const mask = maskOf(input);
+  for (let i = 0; i < MASK_BITS; i++) {
+    const checkbox = document.getElementById(`channel-${i}`);
+    if (checkbox) checkbox.checked = checkbox.parentElement.style.display !== "none" && ((mask >>> i) & 1) === 1;
   }
+  document.getElementById("bitmask_dialog").showModal();
 }
 
 function setupBitmaskDialog() {
   const bitmaskDialog = document.getElementById("bitmask_dialog");
-  const applyButton = document.getElementById("apply_bitmask");
-  const closeButton = document.getElementById("close_bitmask_dialog");
 
-  let currentInput = null; // reference to existing input
-
-  // open the dialog for the source input field
-  document.querySelectorAll(".bitmask-input").forEach((input) => {
-    input.addEventListener("click", () => {
-      currentInput = input;
-
-      // Parse the bitmask as a mutable variable
-      let bitmask = parseInt(input.value || "0", 2);
-
-      // Set checkboxes based on actual bitmask
-      for (let i = 0; i < 16; i++) {
-        const checkbox = document.getElementById(`channel-${i}`);
-        if (checkbox) {
-          // Check the visibility of the checkbox
-          const isVisible = checkbox.parentElement.style.display !== "none";
-
-          // Set checkbox state only if visible
-          checkbox.checked = isVisible && (bitmask & (1 << i)) !== 0;
-
-          // Clear bit if the checkbox is not visible
-          if (!isVisible) {
-            bitmask &= ~(1 << i);
-          }
-        }
-      }
-
-      // Safely update the input value with the sanitized bitmask
-      if (currentInput && !Object.isFrozen(currentInput)) {
-        currentInput.value = bitmask.toString(2).padStart(16, "0");
-      }
-
-      bitmaskDialog.showModal();
-    });
-  });
-
-  // apply checkboxes and close the dialog
-  applyButton.addEventListener("click", () => {
+  document.getElementById("apply_bitmask").addEventListener("click", () => {
     let bitmask = 0;
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < MASK_BITS; i++) {
       const checkbox = document.getElementById(`channel-${i}`);
-      if (checkbox && checkbox.checked) {
-        bitmask |= 1 << i;
-      }
+      if (checkbox && checkbox.checked) bitmask = (bitmask | (1 << i)) >>> 0;
     }
-
-    if (currentInput) {
-      currentInput.value = bitmask.toString(2).padStart(16, "0");
+    if (shutterPickerInput) {
+      // Hidden inputs have no blur event: send the new mask directly.
+      shutterPickerInput.value = bitmask.toString(2).padStart(MASK_BITS, "0");
+      sendData(shutterPickerInput.id, shutterPickerInput.value);
+      renderShutterSelection(shutterPickerInput);
     }
-
     bitmaskDialog.close();
   });
 
-  // close the dialog without changes
-  closeButton.addEventListener("click", () => {
-    bitmaskDialog.close();
+  document.getElementById("close_bitmask_dialog").addEventListener("click", () => bitmaskDialog.close());
+
+  // Refresh the names after configuration loads, language changes and renames.
+  const updateUIOriginal = updateUI;
+  updateUI = function (...args) {
+    const result = updateUIOriginal.apply(this, args);
+    renderShutterSelections();
+    return result;
+  };
+  const localizePageOriginal = localizePage;
+  localizePage = function (...args) {
+    const result = localizePageOriginal.apply(this, args);
+    renderShutterSelections();
+    return result;
+  };
+  document.addEventListener("input", (event) => {
+    if (event.target.id?.startsWith("cfg_jaro_ch_name_")) renderShutterSelections();
   });
+  renderShutterSelections();
 }
 
 async function loadSimulatedData() {
@@ -241,7 +246,7 @@ async function loadSimulatedData() {
     window.dispatchEvent(new CustomEvent("webui:message", { detail: {
       type: "shutterPosition", enabled: !!demoConfig.position?.enable,
       notice: "", moving: -1, phase: 0, target: 0, remaining: 0, queue: [],
-      channels: Array.from({length: 16}, (_, i) => [
+      channels: Array.from({length: MASK_BITS}, (_, i) => [
         !!demoConfig.jaro.ch_enable[i] && calibration[i]?.length === 6 && calibration[i].every(t => t > 0), -1
       ]),
       cal: {phase: 0, channel: 0, mark: 0, token: 0, elapsed: 0, times: []}
@@ -259,7 +264,15 @@ function updateUIcallbackSelect(elementId, value) {
       toggleTimeInputs(element);
       toggleTimeInputsMinMax(element);
     }
+    if (element.dataset.toggle === "ethType") toggleEthType(element);
   }
+}
+
+// Settings > Network > Ethernet: show the pins of the selected controller only.
+function toggleEthType(select) {
+  const lan8720 = select.value === "1";
+  document.querySelectorAll(".eth-lan8720").forEach((el) => (el.style.display = lan8720 ? "" : "none"));
+  document.querySelectorAll(".eth-w5500").forEach((el) => (el.style.display = lan8720 ? "none" : ""));
 }
 
 function toggleTimeInputsMinMax(selectElement) {

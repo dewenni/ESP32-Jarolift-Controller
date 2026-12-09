@@ -5,6 +5,7 @@
 #include <config.h>
 #include <language.h>
 #include <message.h>
+#include <initializer_list>
 #include <new>
 #include <shutterPosition.h>
 
@@ -19,9 +20,11 @@
  * V6: exact remote signals.
  * V7: learned source bits and automatic groups.
  * V8: 24-bit Jarolift base serial with a 4-bit channel index.
+ * V9: several remotes (own serial and counter each); shutters reference
+ *     remote and channel; 32-bit shutter masks for groups, timers and mappings.
  */
 
-const int CFG_VERSION = 8;
+const int CFG_VERSION = 9;
 
 char filename[24] = {"/config.json"};
 bool setupMode;
@@ -181,46 +184,59 @@ void checkGPIO() {
   }
 
   // Ethernet GPIO
-  if (config.eth.gpio_cs == 0) {
-    config.eth.gpio_cs = -1;
-    invalidETH = true;
-  } else if (isDuplicate(config.eth.gpio_cs)) {
-    ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_cs)", config.eth.gpio_cs);
-  }
+  if (config.eth.enable && config.eth.type == ETH_TYPE_LAN8720) {
+    // RMII data pins are fixed; the clock pin depends on the clock mode.
+    static const int8_t clockPin[] = {0, 0, 16, 17};
+    const int rmii[] = {19, 21, 22, 25, 26, 27, clockPin[config.eth.clk_mode & 3], config.eth.gpio_mdc, config.eth.gpio_mdio,
+                        config.eth.gpio_power};
+    for (int gpio : rmii) {
+      if (isDuplicate(gpio)) {
+        ESP_LOGE(TAG, "GPIO %d is used by Ethernet (LAN8720) and another function", gpio);
+        invalidETH = true;
+      }
+    }
+  } else { // W5500
+    if (config.eth.gpio_cs == 0) {
+      config.eth.gpio_cs = -1;
+      invalidETH = true;
+    } else if (isDuplicate(config.eth.gpio_cs)) {
+      ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_cs)", config.eth.gpio_cs);
+    }
 
-  if (config.eth.gpio_irq == 0) {
-    config.eth.gpio_irq = -1;
-    invalidETH = true;
-  } else if (isDuplicate(config.eth.gpio_irq)) {
-    ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_irq)", config.eth.gpio_irq);
-  }
+    if (config.eth.gpio_irq == 0) {
+      config.eth.gpio_irq = -1;
+      invalidETH = true;
+    } else if (isDuplicate(config.eth.gpio_irq)) {
+      ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_irq)", config.eth.gpio_irq);
+    }
 
-  if (config.eth.gpio_miso == 0) {
-    config.eth.gpio_miso = -1;
-    invalidETH = true;
-  } else if (isDuplicate(config.eth.gpio_miso)) {
-    ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_miso)", config.eth.gpio_miso);
-  }
+    if (config.eth.gpio_miso == 0) {
+      config.eth.gpio_miso = -1;
+      invalidETH = true;
+    } else if (isDuplicate(config.eth.gpio_miso)) {
+      ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_miso)", config.eth.gpio_miso);
+    }
 
-  if (config.eth.gpio_mosi == 0) {
-    config.eth.gpio_mosi = -1;
-    invalidETH = true;
-  } else if (isDuplicate(config.eth.gpio_mosi)) {
-    ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_mosi)", config.eth.gpio_mosi);
-  }
+    if (config.eth.gpio_mosi == 0) {
+      config.eth.gpio_mosi = -1;
+      invalidETH = true;
+    } else if (isDuplicate(config.eth.gpio_mosi)) {
+      ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_mosi)", config.eth.gpio_mosi);
+    }
 
-  if (config.eth.gpio_rst == 0) {
-    config.eth.gpio_rst = -1;
-    invalidETH = true;
-  } else if (isDuplicate(config.eth.gpio_rst)) {
-    ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_rst)", config.eth.gpio_rst);
-  }
+    if (config.eth.gpio_rst == 0) {
+      config.eth.gpio_rst = -1;
+      invalidETH = true;
+    } else if (isDuplicate(config.eth.gpio_rst)) {
+      ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_rst)", config.eth.gpio_rst);
+    }
 
-  if (config.eth.gpio_sck == 0) {
-    config.eth.gpio_sck = -1;
-    invalidETH = true;
-  } else if (isDuplicate(config.eth.gpio_sck)) {
-    ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_sck)", config.eth.gpio_sck);
+    if (config.eth.gpio_sck == 0) {
+      config.eth.gpio_sck = -1;
+      invalidETH = true;
+    } else if (isDuplicate(config.eth.gpio_sck)) {
+      ESP_LOGE(TAG, "GPIO %d is used multiple times (eth.gpio_sck)", config.eth.gpio_sck);
+    }
   }
 
   if (config.eth.enable && invalidETH) {
@@ -266,6 +282,25 @@ void configCyclic() {
  * @param   none
  * @return  none
  * *******************************************************************/
+/**
+ * *******************************************************************
+ * @brief   default remotes and shutter assignment: shutter i is channel
+ *          i%16+1 of remote i/16+1, so files up to v8 keep shutters 1-16
+ *          on the channels 1-16 of their only remote.
+ * @param   none
+ * @return  none
+ * *******************************************************************/
+static void jaroLayoutDefaults() {
+  for (int i = 0; i < MAX_REMOTES; i++) {
+    config.jaro.remote[i] = s_cfg_remote{};
+    snprintf(config.jaro.remote[i].name, sizeof(config.jaro.remote[i].name), "Remote %d", i + 1);
+  }
+  for (int i = 0; i < MAX_SHUTTERS; i++) {
+    config.jaro.ch_remote[i] = i / REMOTE_CHANNELS;
+    config.jaro.ch_channel[i] = i % REMOTE_CHANNELS;
+  }
+}
+
 void configInitValue() {
   // Reconstruct in place: assignment would create a full s_config on the stack.
   config.~s_config();
@@ -302,8 +337,28 @@ void configInitValue() {
   config.gpio.cs = 5;
   config.gpio.led_setup = LED_BUILTIN;
 
+#ifdef BOARD_OLIMEX_POE
+  // Olimex ESP32-POE (env esp32-poe): Ethernet via LAN8720 instead of WiFi, so a
+  // fresh device is reachable on the LAN. The CC1101 sits on the UEXT pins
+  // because the default pins are used by the RMII interface. GDO2 on GPIO36
+  // (input only) and MOSI on GPIO2 (strapping pin) are proven with this board.
+  config.wifi.enable = false;
+  config.eth.enable = true;
+  config.eth.type = ETH_TYPE_LAN8720;
+  snprintf(config.eth.hostname, sizeof(config.eth.hostname), "ESP32-Jarolift");
+  config.gpio.sck = 14;
+  config.gpio.miso = 15;
+  config.gpio.mosi = 2;
+  config.gpio.cs = 5;
+  config.gpio.gdo0 = 4;
+  config.gpio.gdo2 = 36;
+  config.gpio.led_setup = -1; // no user LED; GPIO2 is MOSI
+#endif
+
+  jaroLayoutDefaults();
+
   // timer
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < MAX_TIMERS; i++) {
     config.timer[i].use_min_time = false;
     config.timer[i].use_max_time = false;
     strncpy(config.timer[i].min_time_value, "", sizeof(config.timer[i].min_time_value));
@@ -331,7 +386,7 @@ void configSaveToFile() {
   }
 
   const unsigned long savedHash = EspStrUtil::hash(&config, sizeof(s_config));
-  const uint32_t baseSerial = config.jaro.serial;
+  const uint32_t baseSerial = config.jaro.remote[0].serial;
   JsonDocument doc; // reserviert 2048 Bytes für das JSON-Objekt
 
   doc["version"] = config.version;
@@ -368,6 +423,12 @@ void configSaveToFile() {
   doc["eth"]["gpio_cs"] = config.eth.gpio_cs;
   doc["eth"]["gpio_irq"] = config.eth.gpio_irq;
   doc["eth"]["gpio_rst"] = config.eth.gpio_rst;
+  doc["eth"]["type"] = config.eth.type;
+  doc["eth"]["phy_addr"] = config.eth.phy_addr;
+  doc["eth"]["gpio_power"] = config.eth.gpio_power;
+  doc["eth"]["gpio_mdc"] = config.eth.gpio_mdc;
+  doc["eth"]["gpio_mdio"] = config.eth.gpio_mdio;
+  doc["eth"]["clk_mode"] = config.eth.clk_mode;
 
   doc["mqtt"]["enable"] = config.mqtt.enable;
   doc["mqtt"]["server"] = config.mqtt.server;
@@ -433,39 +494,43 @@ void configSaveToFile() {
   }
   doc["jaro"]["masterMSB"] = config.jaro.masterMSB;
   doc["jaro"]["masterLSB"] = config.jaro.masterLSB;
-  doc["jaro"]["serial"] = baseSerial;
 
   doc["jaro"]["learn_mode"] = config.jaro.learn_mode;
+  // Firmware before v9 reads only this key: after an OTA rollback remote 1
+  // (shutters 1-16) keeps its radio identity.
+  doc["jaro"]["serial"] = config.jaro.remote[0].serial;
 
-  JsonArray ch_enable = doc["jaro"]["ch_enable"].to<JsonArray>();
-  for (int i = 0; i < 16; i++) {
-    ch_enable.add(config.jaro.ch_enable[i]);
+  JsonArray remotes = doc["jaro"]["remote"].to<JsonArray>();
+  for (const auto &r : config.jaro.remote) {
+    JsonObject remote = remotes.add<JsonObject>();
+    remote["name"] = r.name;
+    remote["serial"] = r.serial;
   }
 
+  JsonArray ch_enable = doc["jaro"]["ch_enable"].to<JsonArray>();
   JsonArray ch_name = doc["jaro"]["ch_name"].to<JsonArray>();
-  for (int i = 0; i < 16; i++) {
+  JsonArray ch_remote = doc["jaro"]["ch_remote"].to<JsonArray>();
+  JsonArray ch_channel = doc["jaro"]["ch_channel"].to<JsonArray>();
+  for (int i = 0; i < MAX_SHUTTERS; i++) {
+    ch_enable.add(config.jaro.ch_enable[i]);
     ch_name.add(config.jaro.ch_name[i]);
+    ch_remote.add(config.jaro.ch_remote[i]);
+    ch_channel.add(config.jaro.ch_channel[i]);
   }
 
   JsonArray grp_enable = doc["jaro"]["grp_enable"].to<JsonArray>();
-  for (int i = 0; i < 6; i++) {
-    grp_enable.add(config.jaro.grp_enable[i]);
-  }
-
   JsonArray grp_name = doc["jaro"]["grp_name"].to<JsonArray>();
-  for (int i = 0; i < 6; i++) {
-    grp_name.add(config.jaro.grp_name[i]);
-  }
-
   JsonArray grp_mask = doc["jaro"]["grp_mask"].to<JsonArray>();
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < MAX_GROUPS; i++) {
+    grp_enable.add(config.jaro.grp_enable[i]);
+    grp_name.add(config.jaro.grp_name[i]);
     grp_mask.add(config.jaro.grp_mask[i]);
   }
 
   remoteMappingSave(doc.as<JsonObject>());
 
   JsonArray timers = doc["timer"].to<JsonArray>();
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < MAX_TIMERS; i++) {
     JsonObject timer = timers.add<JsonObject>();
     timer["enable"] = config.timer[i].enable;
     timer["type"] = config.timer[i].type;
@@ -510,7 +575,7 @@ void configSaveToFile() {
   const bool complete = check && check.size() == expected;
   check.close();
   if (!complete || !readConfigDocument(CONFIG_TMP_FILENAME, doc) ||
-      doc["version"] != config.version || doc["jaro"]["serial"] != baseSerial) {
+      doc["version"] != config.version || doc["jaro"]["remote"][0]["serial"] != baseSerial) {
     ESP_LOGE(TAG, "Temporary config verification failed; keeping previous file");
     LittleFS.remove(CONFIG_TMP_FILENAME);
     return;
@@ -582,6 +647,14 @@ void configLoadFromFile() {
     config.eth.gpio_cs = doc["eth"]["gpio_cs"];
     config.eth.gpio_irq = doc["eth"]["gpio_irq"];
     config.eth.gpio_rst = doc["eth"]["gpio_rst"];
+    // Missing in older files: W5500 as before, LAN8720 pins of the Olimex ESP32-POE.
+    const s_cfg_eth ethDefaults{};
+    config.eth.type = doc["eth"]["type"] | ethDefaults.type;
+    config.eth.phy_addr = doc["eth"]["phy_addr"] | ethDefaults.phy_addr;
+    config.eth.gpio_power = doc["eth"]["gpio_power"] | ethDefaults.gpio_power;
+    config.eth.gpio_mdc = doc["eth"]["gpio_mdc"] | ethDefaults.gpio_mdc;
+    config.eth.gpio_mdio = doc["eth"]["gpio_mdio"] | ethDefaults.gpio_mdio;
+    config.eth.clk_mode = doc["eth"]["clk_mode"] | ethDefaults.clk_mode;
 
     config.mqtt.enable = doc["mqtt"]["enable"];
     EspStrUtil::readJSONstring(config.mqtt.server, sizeof(config.mqtt.server), doc["mqtt"]["server"]);
@@ -644,7 +717,7 @@ void configLoadFromFile() {
     config.position = s_cfg_position{};
     config.position.enable = doc["position"]["enable"] | false;
     config.position.reference = doc["position"]["reference"] | true;
-    for (uint8_t i = 0; i < 16; ++i) {
+    for (uint8_t i = 0; i < MAX_SHUTTERS; ++i) {
       auto &c = config.position.calibration[i];
       for (uint8_t j = 0; j < 3; ++j) {
         c.up[j] = doc["position"]["calibration"][i][j] | uint32_t(0);
@@ -655,43 +728,61 @@ void configLoadFromFile() {
     }
     config.jaro.masterMSB = doc["jaro"]["masterMSB"];
     config.jaro.masterLSB = doc["jaro"]["masterLSB"];
-    const uint32_t storedSerial = doc["jaro"]["serial"];
+    // Up to v8 there was one remote: its serial becomes remote 1 and
+    // shutters 1-16 keep channels 1-16 of that remote.
+    jaroLayoutDefaults();
+    const uint32_t storedSerial = loadedVersion < 9 ? doc["jaro"]["serial"].as<uint32_t>()
+                                                    : doc["jaro"]["remote"][0]["serial"].as<uint32_t>();
     // Migrate serial numbers from before the v8 format change.
     if (loadedVersion < 8) {
-      config.jaro.serial = (storedSerial & 0x000FFFFFUL) << 4;
+      config.jaro.remote[0].serial = (storedSerial & 0x000FFFFFUL) << 4;
       ESP_LOGI(TAG, "Base serial migrated: 0x%06lx -> 0x%06lx",
-               (unsigned long)storedSerial, (unsigned long)config.jaro.serial);
+               (unsigned long)storedSerial, (unsigned long)config.jaro.remote[0].serial);
       if (storedSerial > 0x000FFFFFUL)
         ESP_LOGW(TAG, "Legacy base serial exceeded 0x0FFFFF. Relearning may be required if used with firmware before v2.0.0.");
     } else {
-      config.jaro.serial = storedSerial;
+      config.jaro.remote[0].serial = storedSerial & 0x00FFFFFFUL;
     }
     config.jaro.learn_mode = doc["jaro"]["learn_mode"];
 
-    JsonArray ch_enable = doc["jaro"]["ch_enable"].as<JsonArray>();
-    for (int i = 0; i < 16; i++) {
-      config.jaro.ch_enable[i] = ch_enable[i];
+    if (loadedVersion >= 9) {
+      JsonArray remotes = doc["jaro"]["remote"].as<JsonArray>();
+      for (int i = 0; i < MAX_REMOTES; i++) {
+        EspStrUtil::readJSONstring(config.jaro.remote[i].name, sizeof(config.jaro.remote[0].name), remotes[i]["name"]);
+        if (i > 0)
+          config.jaro.remote[i].serial = remotes[i]["serial"].as<uint32_t>() & 0x00FFFFFFUL;
+      }
+      JsonArray ch_remote = doc["jaro"]["ch_remote"].as<JsonArray>();
+      JsonArray ch_channel = doc["jaro"]["ch_channel"].as<JsonArray>();
+      for (int i = 0; i < MAX_SHUTTERS; i++) {
+        const uint8_t remote = ch_remote[i] | config.jaro.ch_remote[i];
+        const uint8_t channel = ch_channel[i] | config.jaro.ch_channel[i];
+        if (remote < MAX_REMOTES && channel < REMOTE_CHANNELS) {
+          config.jaro.ch_remote[i] = remote;
+          config.jaro.ch_channel[i] = channel;
+        }
+      }
     }
+
+    // Older files have 16 shutters and 6 groups; missing entries keep their defaults.
+    JsonArray ch_enable = doc["jaro"]["ch_enable"].as<JsonArray>();
     JsonArray ch_name = doc["jaro"]["ch_name"].as<JsonArray>();
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i < MAX_SHUTTERS; i++) {
+      config.jaro.ch_enable[i] = ch_enable[i];
       EspStrUtil::readJSONstring(config.jaro.ch_name[i], sizeof(config.jaro.ch_name[0]), ch_name[i]);
     }
     JsonArray grp_enable = doc["jaro"]["grp_enable"].as<JsonArray>();
-    for (int i = 0; i < 6; i++) {
-      config.jaro.grp_enable[i] = grp_enable[i];
-    }
     JsonArray grp_name = doc["jaro"]["grp_name"].as<JsonArray>();
-    for (int i = 0; i < 6; i++) {
-      EspStrUtil::readJSONstring(config.jaro.grp_name[i], sizeof(config.jaro.grp_name[0]), grp_name[i]);
-    }
     JsonArray grp_mask = doc["jaro"]["grp_mask"].as<JsonArray>();
-    for (int i = 0; i < 6; i++) {
-      config.jaro.grp_mask[i] = grp_mask[i];
+    for (int i = 0; i < MAX_GROUPS; i++) {
+      config.jaro.grp_enable[i] = grp_enable[i];
+      EspStrUtil::readJSONstring(config.jaro.grp_name[i], sizeof(config.jaro.grp_name[0]), grp_name[i]);
+      config.jaro.grp_mask[i] = grp_mask[i].as<uint32_t>();
     }
     remoteMappingLoad(doc["remoteMappings"], loadedVersion);
 
     JsonArray timers = doc["timer"].as<JsonArray>();
-    for (size_t i = 0; i < timers.size() && i < 6; i++) { // Schleife über die Timer
+    for (size_t i = 0; i < timers.size() && i < MAX_TIMERS; i++) { // Schleife über die Timer
       JsonObject timer = timers[i];
       config.timer[i].enable = timer["enable"];
       config.timer[i].type = timer["type"];
@@ -705,7 +796,7 @@ void configLoadFromFile() {
       config.timer[i].friday = timer["friday"];
       config.timer[i].saturday = timer["saturday"];
       config.timer[i].sunday = timer["sunday"];
-      config.timer[i].grp_mask = timer["grp_mask"];
+      config.timer[i].grp_mask = timer["grp_mask"].as<uint32_t>();
       config.timer[i].use_min_time = timer["use_min_time"];
       config.timer[i].use_max_time = timer["use_max_time"];
       EspStrUtil::readJSONstring(config.timer[i].min_time_value, sizeof(config.timer[i].min_time_value), timer["min_time_value"]);
@@ -749,9 +840,18 @@ void configFinalCheck() {
   setLogLevel(config.log.level);
 
   // check GIO for LED
-  if (config.gpio.led_setup <= 0) {
-    pinMode(LED_BUILTIN, OUTPUT); // onboard LED
-  } else {
-    pinMode(config.gpio.led_setup, OUTPUT); // LED for Wifi-Status
+  if (setupLedPin() >= 0) {
+    pinMode(setupLedPin(), OUTPUT); // LED for Wifi-Status
   }
+}
+
+// GPIO of the setup-mode LED (0 or below = onboard LED), or -1 if that pin is
+// wired to the CC1101, e.g. MOSI on GPIO2 at the Olimex ESP32-POE.
+int setupLedPin() {
+  const int led = config.gpio.led_setup <= 0 ? LED_BUILTIN : config.gpio.led_setup;
+  for (int gpio : {config.gpio.sck, config.gpio.miso, config.gpio.mosi, config.gpio.cs, config.gpio.gdo0, config.gpio.gdo2}) {
+    if (gpio == led)
+      return -1;
+  }
+  return led;
 }

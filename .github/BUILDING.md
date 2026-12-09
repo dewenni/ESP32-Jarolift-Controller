@@ -11,6 +11,30 @@ provides Node.js and a C++17 compiler. Both workflows use Python 3.13 and the Pl
 `requirements-build.txt`. PlatformIO downloads are cached; project build outputs
 are not reused between workflow runs.
 
+## WebUI components (SolidJS)
+
+The repeated parts of the WebUI (channel, group and timer cards, the channel and
+group settings, the bitmask channel picker, the service shutter selection and the
+hidden calibration fields) are SolidJS components in `web/solid/src`. The other
+pages remain static HTML in `web/html`, and EspWebUI still combines and gzips
+everything into the firmware.
+
+`scripts/build_components.py` runs as a PlatformIO `pre:` script. It needs
+Node.js 20.19+ or 22.12+ with npm, installs the pinned dependencies from
+`web/solid/package-lock.json` with `npm ci` when needed and builds
+`web/js/solid_components.js` with Vite when a component source changed. That file
+and `web/solid/node_modules/` are generated and ignored by Git. EspWebUI then adds
+the bundle to `user.js`.
+
+The components render synchronously while the deferred `user.js` runs, before
+`DOMContentLoaded`. They keep the element IDs that the firmware and EspWebUI use,
+so the generic event listeners, `data-sync`, switch visibility and `config.json`
+loading work unchanged. Translation keys in components are passed as literals through the global
+`i18nKey()` from `web/js/lang.js`, which lets EspWebUI's text check verify them
+during the build.
+
+The workflows install Node.js 22 with `actions/setup-node`.
+
 ## Demo WebUI
 
 `publish_pages.yml` builds the project on pushes to `main`, adds the demo

@@ -7,8 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 HEADERS = {
     'Arduino.h': '#pragma once\n#include <cstdint>\n#include <cstring>\nuint32_t millis();\n',
     'EspSysUtil.h': '#pragma once\nnamespace EspSysUtil { struct OTA { static OTA &getInstance(); bool active=false; bool isActive() {return active;} }; }\n',
-    'config.h': '#pragma once\n#include <positionModel.h>\nstruct Config {struct {bool enable=false; bool reference=true; PositionCalibration calibration[16];} position; struct {bool ch_enable[16]={};} jaro;};\nextern Config config; extern bool setupMode;\n',
-    'jarolift.h': '#pragma once\n#include <cstdint>\nenum JaroCmdType {CMD_UP,CMD_DOWN,CMD_STOP,CMD_SHADE};\nvoid mqttSendPosition(uint8_t,int8_t); bool jaroPositionSend(uint8_t,JaroCmdType); bool jaroPositionGroupSend(uint16_t,JaroCmdType); uint32_t jaroPositionSentAt(); bool jaroCommandsPending();\n',
+    'config.h': '#pragma once\n#include <positionModel.h>\n#define MAX_SHUTTERS 32\ntypedef uint32_t ShutterMask;\nconstexpr ShutterMask shutterBit(uint8_t s) {return ShutterMask(1)<<s;}\nconstexpr ShutterMask ALL_SHUTTERS=0xFFFFFFFFUL;\nstruct Config {struct {bool enable=false; bool reference=true; PositionCalibration calibration[MAX_SHUTTERS];} position; struct {bool ch_enable[MAX_SHUTTERS]={}; uint8_t ch_remote[MAX_SHUTTERS]={};} jaro;};\nextern Config config; extern bool setupMode;\n',
+    'jarolift.h': '#pragma once\n#include <cstdint>\n#include <config.h>\nenum JaroCmdType {CMD_UP,CMD_DOWN,CMD_STOP,CMD_SHADE};\nvoid mqttSendPosition(uint8_t,int8_t); bool jaroPositionSend(uint8_t,JaroCmdType); bool jaroPositionGroupSend(ShutterMask,JaroCmdType); uint32_t jaroPositionSentAt(); bool jaroCommandsPending();\n',
     'webUI.h': '#pragma once\n#include <ArduinoJson.h>\n#include <string>\nstruct Web {std::string data; void wsUpdateWebJSON(JsonDocument &doc) {data.clear();serializeJson(doc,data);}};extern Web webUI;\n',
 }
 MAIN = r'''
@@ -23,18 +23,18 @@ MAIN = r'''
 #include <cstdio>
 uint32_t clockMs=1000, lastTx=0; bool radioOK=true, queued=false;
 Config config; bool setupMode=false; Web webUI;
-struct Tx {uint16_t mask;JaroCmdType cmd;uint32_t start,first;bool group;};
+struct Tx {ShutterMask mask;JaroCmdType cmd;uint32_t start,first;bool group;};
 std::vector<Tx> sent;
 std::vector<int> mqttPositions;
 void mqttSendPosition(uint8_t,int8_t p){mqttPositions.push_back(p);}
 uint32_t millis(){return clockMs;}
 EspSysUtil::OTA &EspSysUtil::OTA::getInstance(){static OTA ota;return ota;}
-bool transmit(uint16_t mask,JaroCmdType cmd,bool group){
+bool transmit(ShutterMask mask,JaroCmdType cmd,bool group){
  assert(mask);lastTx=clockMs+101;sent.push_back({mask,cmd,clockMs,lastTx,group});
  clockMs+=340;return radioOK;
 }
-bool jaroPositionSend(uint8_t ch,JaroCmdType cmd){assert(ch<16);return transmit(uint16_t(1)<<ch,cmd,false);}
-bool jaroPositionGroupSend(uint16_t mask,JaroCmdType cmd){return transmit(mask,cmd,true);}
+bool jaroPositionSend(uint8_t ch,JaroCmdType cmd){assert(ch<16);return transmit(shutterBit(ch),cmd,false);}
+bool jaroPositionGroupSend(ShutterMask mask,JaroCmdType cmd){return transmit(mask,cmd,true);}
 uint32_t jaroPositionSentAt(){return lastTx;}
 bool jaroCommandsPending(){return queued;}
 void command(const char *text){shutterPositionWebCommand(text);shutterPositionCyclic();}
@@ -56,7 +56,7 @@ int main(){
  shutterPositionPublish();assert(mqttPositions.back()==-1);
  auto n=sent.size();
  for(const char *bad : {"", "offline", "-1", "+25", "25.5", " 25", "25x", "101", "9999999999"}) assert(!shutterPositionTarget(0,bad));
- assert(!shutterPositionTarget(16,"25"));assert(sent.size()==n);
+ assert(!shutterPositionTarget(16,"25"));assert(!shutterPositionTarget(32,"25"));assert(sent.size()==n);
  config.position.enable=false;assert(!shutterPositionTarget(0,"25"));config.position.enable=true;
  config.position.calibration[0]={};assert(!shutterPositionTarget(0,"25"));config.position.calibration[0]=calibration;
  queued=true;assert(!shutterPositionTarget(0,"25"));queued=false;
@@ -103,7 +103,7 @@ int main(){
  unsigned stops=0;
  for(uint8_t ch=0;ch<16;++ch){
    const Tx *up=nullptr,*stop=nullptr;
-   for(size_t i=n;i<sent.size();++i)if(sent[i].mask&(uint16_t(1)<<ch)){
+   for(size_t i=n;i<sent.size();++i)if(sent[i].mask&shutterBit(ch)){
      if(sent[i].cmd==CMD_UP)up=&sent[i];if(sent[i].cmd==CMD_STOP)stop=&sent[i];
    }
    assert(up && stop);int32_t error=stop->first-(up->first+calibration.timeTo(25,true));
@@ -120,7 +120,7 @@ int main(){
  runFor(6000);assert(!shutterPositionBusy());
  for(uint8_t ch=0;ch<6;++ch){
    const Tx *up=nullptr,*stop=nullptr;
-   for(size_t i=n;i<sent.size();++i)if(sent[i].mask&(uint16_t(1)<<ch)){
+   for(size_t i=n;i<sent.size();++i)if(sent[i].mask&shutterBit(ch)){
      if(sent[i].cmd==CMD_UP)up=&sent[i];if(sent[i].cmd==CMD_STOP)stop=&sent[i];
    }
    assert(up && stop);const auto &c=config.position.calibration[ch];
@@ -136,7 +136,7 @@ int main(){
  assert(!shutterPositionBusy());
  for(uint8_t ch=0;ch<2;++ch){
    const Tx *down=nullptr,*stop=nullptr;
-   for(size_t i=n;i<sent.size();++i)if(sent[i].mask&(uint16_t(1)<<ch)){
+   for(size_t i=n;i<sent.size();++i)if(sent[i].mask&shutterBit(ch)){
      if(sent[i].cmd==CMD_DOWN)down=&sent[i];if(sent[i].cmd==CMD_STOP)stop=&sent[i];
    }
    assert(down && stop);int32_t error=stop->first-(down->first+calibration.timeTo(ch==0?90:99,false));
@@ -213,7 +213,17 @@ int main(){
  clockMs=UINT32_MAX-500;config.position.reference=false;shutterPositionCommand(3,CMD_DOWN);runFor(32000);
  clockMs=UINT32_MAX-500;assert(shutterPositionTarget(0,"25"));assert(shutterPositionTarget(1,"25"));runFor(15000);
  assert(!shutterPositionBusy() && state()["channels"][0][1]==25 && state()["channels"][1][1]==25);
- puts("PASS: parallel controller with blocking radio: grouped references/endpoints/STOPs, 16 moves/queued targets, 1 s timing, priority, short moves, wrap, cancellation, calibration and failures");
+ // Shutters of different remotes never share a telegram: starts and STOPs go out per remote.
+ config.position.reference=true;config.jaro.ch_remote[1]=1;
+ n=sent.size();assert(shutterPositionTarget(0,"25"));assert(shutterPositionTarget(1,"25"));
+ assert(shutterPositionTarget(2,"25"));runFor(50000);assert(!shutterPositionBusy());
+ bool remote1=false,remote0=false;
+ for(size_t i=n;i<sent.size();++i){
+   assert(!((sent[i].mask & 2) && (sent[i].mask & ~ShutterMask(2))));
+   if(sent[i].mask==2)remote1=true;if(sent[i].group && sent[i].mask==5)remote0=true;
+ }
+ assert(remote1 && remote0 && state()["channels"][1][1]==25);config.jaro.ch_remote[1]=0;
+ puts("PASS: parallel controller with blocking radio: grouped references/endpoints/STOPs, 16 moves/queued targets, 1 s timing, priority, short moves, wrap, cancellation, calibration, failures and per-remote telegrams");
 }
 
 '''

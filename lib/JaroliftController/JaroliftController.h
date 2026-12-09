@@ -65,13 +65,18 @@ public:
   // Konfigurationssetter
   void setGPIO(int sck, int miso, int mosi, int cs, int gdo0, int gdo2);
   void setBaseSerial(uint32_t serial);
+  // Select the emulated remote for the following commands: its 24-bit base
+  // serial and its device counter slot (NVS key "devcnt" for slot 0).
+  void selectRemote(uint8_t slot, uint32_t serial);
   void setLegacyLearnMode(bool legacyMode);
   void setKeys(unsigned long masterMSB, unsigned long masterLSB);
   void setRemoteCallback(void (*callback)(uint32_t serial, int8_t function, uint16_t channel)) { remoteCallback = callback; }
 
   // Hilfsfunktionen
-  uint16_t getDeviceCounter();
-  void setDeviceCounter(uint16_t newDevCnt);
+  uint16_t getDeviceCounter() { return getDeviceCounter(counterSlot_); }
+  void setDeviceCounter(uint16_t newDevCnt) { setDeviceCounter(counterSlot_, newDevCnt); }
+  uint16_t getDeviceCounter(uint8_t slot);
+  void setDeviceCounter(uint8_t slot, uint16_t newDevCnt);
   uint32_t getSerial(uint8_t channel);
   bool getCC1101State();
   uint8_t getRssi();
@@ -83,6 +88,7 @@ private:
   GPIO gpio_;
   Config config_;
   uint16_t devCount_;
+  uint8_t counterSlot_ = 0;
 
   int deviceKeyMSB_;
   int deviceKeyLSB_;

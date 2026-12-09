@@ -62,6 +62,25 @@ void JaroliftController::setBaseSerial(uint32_t serial) {
 
 /**
  *******************************************************************
+ * @brief   select remote: base serial and device counter slot
+ * @param   slot, serial
+ * @return  none
+ * *******************************************************************/
+void JaroliftController::selectRemote(uint8_t slot, uint32_t serial) {
+  counterSlot_ = slot;
+  config_.serial = serial & 0x00FFFFFFUL;
+}
+
+// NVS key of a counter slot; slot 0 keeps the key of single-remote firmware.
+static void counterKey(uint8_t slot, char (&key)[12]) {
+  if (slot == 0)
+    snprintf(key, sizeof(key), "devcnt");
+  else
+    snprintf(key, sizeof(key), "devcnt%u", (unsigned)slot);
+}
+
+/**
+ *******************************************************************
  * @brief   combine the 24-bit base serial with the 4-bit channel index
  * @param   channel index, 0 to 15
  * @return  28-bit serial number, or UINT32_MAX for an invalid channel
@@ -119,7 +138,9 @@ bool JaroliftController::getCC1101State() { return cc1101_.connected(); }
  * @param   none
  * @return  none
  * *******************************************************************/
-uint16_t JaroliftController::getDeviceCounter() {
+uint16_t JaroliftController::getDeviceCounter(uint8_t slot) {
+  char key[12];
+  counterKey(slot, key);
   nvs_handle_t nvsHandle;
   esp_err_t err = nvs_open("device_data", NVS_READWRITE, &nvsHandle);
   if (err != ESP_OK) {
@@ -127,8 +148,8 @@ uint16_t JaroliftController::getDeviceCounter() {
     return 0;
   }
   uint16_t counter = 0;
-  err = nvs_get_u16(nvsHandle, "devcnt", &counter);
-  if (err == ESP_ERR_NVS_NOT_FOUND) {
+  err = nvs_get_u16(nvsHandle, key, &counter);
+  if (err == ESP_ERR_NVS_NOT_FOUND && slot == 0) {
     // try to read from EEPROM if not found in NVS (migration)
     EEPROM.get(0, counter);
     nvs_set_u16(nvsHandle, "devcnt", counter);
@@ -138,7 +159,7 @@ uint16_t JaroliftController::getDeviceCounter() {
   nvs_close(nvsHandle);
   if (counter == 0) {
     counter = 1;
-    setDeviceCounter(counter);
+    setDeviceCounter(slot, counter);
   }
   return counter;
 }
@@ -149,15 +170,18 @@ uint16_t JaroliftController::getDeviceCounter() {
  * @param   newDevCnt
  * @return  none
  * *******************************************************************/
-void JaroliftController::setDeviceCounter(uint16_t newDevCnt) {
-  devCount_ = newDevCnt;
+void JaroliftController::setDeviceCounter(uint8_t slot, uint16_t newDevCnt) {
+  char key[12];
+  counterKey(slot, key);
+  if (slot == counterSlot_)
+    devCount_ = newDevCnt;
   nvs_handle_t nvsHandle;
   esp_err_t err = nvs_open("device_data", NVS_READWRITE, &nvsHandle);
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "Failed to open NVS");
     return;
   }
-  nvs_set_u16(nvsHandle, "devcnt", devCount_);
+  nvs_set_u16(nvsHandle, key, newDevCnt);
   nvs_commit(nvsHandle);
   nvs_close(nvsHandle);
   delay(100);
@@ -1156,7 +1180,8 @@ void JaroliftController::begin() {
   initRmt();
   if (!rmtOK_)
     return;
-  pinMode(gpio_.gdo2, INPUT_PULLUP);
+  // Input-only pins (GPIO34-39 on the ESP32) have no pull-up; the CC1101 drives GDO2.
+  pinMode(gpio_.gdo2, digitalPinCanOutput(gpio_.gdo2) ? INPUT_PULLUP : INPUT);
   attachInterrupt(gpio_.gdo2, radioRxMeasureISR, CHANGE);
 
   enterRx();
