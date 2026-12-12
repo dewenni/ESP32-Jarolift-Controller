@@ -101,6 +101,8 @@ struct s_cfg_ntp {
 
 struct s_cfg_gpio {
   int led_setup;
+  int led_mode = 0; // 0: legacy setup LED, 1: green/red operating status
+  int led_red = -1;
   int gdo0; // TX
   int gdo2; // RX
   int sck;

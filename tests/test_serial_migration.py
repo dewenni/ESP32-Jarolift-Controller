@@ -120,6 +120,7 @@ static int loadedMappingVersion = 0;
 
 bool shutterPositionBusy() { return busy; }
 void setLogLevel(uint8_t) {}
+void statusLedSetup() {}
 void remoteMappingLoad(JsonVariantConst data, int version) {
   loadedMappingVersion = version;
   mappings.set(data);
@@ -163,24 +164,33 @@ void expectMigration(int version, uint32_t oldSerial, uint32_t newSerial) {
   put(configPath, version, oldSerial);
   unsigned renames = LittleFS.renames;
   configLoadFromFile();
-  assert(config.version == 8 && config.jaro.serial == newSerial);
+  assert(config.version == 9 && config.jaro.serial == newSerial);
   assert(config.position.reference);
   assert(config.jaro.masterMSB == 0x23456789 && config.jaro.masterLSB == 0x87654321);
   assert(config.jaro.learn_mode && config.jaro.ch_enable[2] && config.jaro.grp_mask[0] == 0x8084);
   assert(mappings[0]["serial"] == 0x01234567 && loadedMappingVersion == version);
-  expectFile(configPath, 8, newSerial);
+  expectFile(configPath, 9, newSerial);
   assert(LittleFS.renames == renames + 1);
   configLoadFromFile();
   configCyclic();
-  assert(config.version == 8 && config.jaro.serial == newSerial);
+  assert(config.version == 9 && config.jaro.serial == newSerial);
   assert(LittleFS.renames == renames + 1);
 }
 
 int main() {
   configLoadFromFile(); // Fresh installation with no file.
-  assert(setupMode && config.version == 8 && config.jaro.serial == 0);
-  expectFile(configPath, 8, 0);
+  assert(setupMode && config.version == 9 && config.jaro.serial == 0);
+  expectFile(configPath, 9, 0);
   assert(config.position.reference); // Missing field keeps the established reference behavior.
+  assert(config.gpio.led_mode == 0 && config.gpio.led_red == -1);
+  config.gpio.led_mode = 1;
+  config.gpio.led_setup = 10;
+  config.gpio.led_red = 43;
+  configSaveToFile();
+  config.gpio.led_mode = 0;
+  config.gpio.led_red = -1;
+  configLoadFromFile();
+  assert(config.gpio.led_mode == 1 && config.gpio.led_setup == 10 && config.gpio.led_red == 43);
   config.position.reference = false;
   configSaveToFile();
   config.position.reference = true;
@@ -192,7 +202,7 @@ int main() {
   config.jaro.serial = 0xABCDEF;
   configCyclic();
   configLoadFromFile();
-  expectFile(configPath, 8, 0xABCDEF);
+  expectFile(configPath, 9, 0xABCDEF);
 
   expectMigration(0, 0x012345, 0x123450);
   expectMigration(6, 0x0ABCDE, 0xABCDE0);
@@ -205,18 +215,20 @@ int main() {
 
   // Import replaces the main file before calling this same load entry point.
   expectMigration(7, 0xABCDEF, 0xBCDEF0);
+  expectMigration(8, 0xABCDEF, 0xABCDEF);
+  assert(config.gpio.led_mode == 0 && config.gpio.led_red == -1);
   for (bool FakeFS::*failure : {&FakeFS::failWriteOpen, &FakeFS::partialWrite, &FakeFS::failRename}) {
     put(configPath, 7, 0x012345);
     LittleFS.*failure = true;
     configLoadFromFile();
-    assert(config.version == 8 && config.jaro.serial == 0x123450);
+    assert(config.version == 9 && config.jaro.serial == 0x123450);
     expectFile(configPath, 7, 0x012345);
     // Another boot/load reads the old file and applies its migration once.
     configLoadFromFile();
     assert(config.jaro.serial == 0x123450);
     LittleFS.*failure = false;
     configCyclic();
-    expectFile(configPath, 8, 0x123450);
+    expectFile(configPath, 9, 0x123450);
     assert(!LittleFS.files.count(tempPath));
   }
 
@@ -227,11 +239,11 @@ int main() {
       LittleFS.failRename = true;
       configLoadFromFile();
       const uint32_t serial = version == 7 ? 0x012340 : 0x001234;
-      assert(config.version == 8 && config.jaro.serial == serial);
+      assert(config.version == 9 && config.jaro.serial == serial);
       expectFile(path, version, 0x001234); // Only valid source survives a failed rename.
       LittleFS.failRename = false;
       configCyclic();
-      expectFile(configPath, 8, serial);
+      expectFile(configPath, 9, serial);
       assert(!LittleFS.files.count(tempPath) && !LittleFS.files.count(uploadPath));
     }
   }
@@ -241,7 +253,7 @@ int main() {
   expectFile(configPath, 7, 0x100000);
   busy = false;
   configCyclic();
-  expectFile(configPath, 8, 0);
+  expectFile(configPath, 9, 0);
 
   webCallback("cfg_jaro_serial", "abc");
   assert(config.jaro.serial == 0xABC && radioInitializations == 1);
@@ -256,7 +268,7 @@ int main() {
   assert(config.jaro.serial == 0 && radioInitializations == 3);
   configCyclic();
   configLoadFromFile();
-  expectFile(configPath, 8, 0);
+  expectFile(configPath, 9, 0);
 
   webCallback("p04_selected_shutter", "15");
   for (const char *bad : {"", "16", "256", "-256", "9999999999999999999999999", "1x"}) {

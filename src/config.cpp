@@ -4,6 +4,7 @@
 #include <basics.h>
 #include <config.h>
 #include <language.h>
+#include <hardware.h>
 #include <message.h>
 #include <new>
 #include <shutterPosition.h>
@@ -19,9 +20,10 @@
  * V6: exact remote signals.
  * V7: learned source bits and automatic groups.
  * V8: 24-bit Jarolift base serial with a 4-bit channel index.
+ * V9: optional two-colour operating status LED.
  */
 
-const int CFG_VERSION = 8;
+const int CFG_VERSION = 9;
 
 char filename[24] = {"/config.json"};
 bool setupMode;
@@ -135,6 +137,10 @@ void checkGPIO() {
     config.gpio.led_setup = LED_BUILTIN;
   } else if (isDuplicate(config.gpio.led_setup)) {
     ESP_LOGE(TAG, "GPIO %d is used multiple times (led_setup)", config.gpio.led_setup);
+  }
+
+  if (config.gpio.led_mode == 1 && isDuplicate(config.gpio.led_red)) {
+    ESP_LOGE(TAG, "GPIO %d is used multiple times (gpio.led_red)", config.gpio.led_red);
   }
 
   // CC1101 GPIO
@@ -402,6 +408,8 @@ void configSaveToFile() {
   doc["gpio"]["mosi"] = config.gpio.mosi;
   doc["gpio"]["cs"] = config.gpio.cs;
   doc["gpio"]["led_setup"] = config.gpio.led_setup;
+  doc["gpio"]["led_mode"] = config.gpio.led_mode;
+  doc["gpio"]["led_red"] = config.gpio.led_red;
 
   doc["service"]["telnet_enable"] = config.service.telnet_enable;
   if (config.service.password[0] == '\0') {
@@ -617,6 +625,8 @@ void configLoadFromFile() {
     config.geo.longitude = doc["geo"]["longitude"];
 
     config.gpio.led_setup = doc["gpio"]["led_setup"];
+    config.gpio.led_mode = (doc["gpio"]["led_mode"] | 0) == 1 ? 1 : 0;
+    config.gpio.led_red = doc["gpio"]["led_red"] | -1;
     config.gpio.gdo0 = doc["gpio"]["gdo0"];
     config.gpio.gdo2 = doc["gpio"]["gdo2"];
     config.gpio.sck = doc["gpio"]["sck"];
@@ -748,10 +758,5 @@ void configFinalCheck() {
   // check log level
   setLogLevel(config.log.level);
 
-  // check GIO for LED
-  if (config.gpio.led_setup <= 0) {
-    pinMode(LED_BUILTIN, OUTPUT); // onboard LED
-  } else {
-    pinMode(config.gpio.led_setup, OUTPUT); // LED for Wifi-Status
-  }
+  statusLedSetup();
 }

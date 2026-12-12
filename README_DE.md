@@ -295,9 +295,9 @@ Die Einstellungen sind in fünf Kategorien gegliedert. Innerhalb einer Kategorie
 | Kategorie | Abschnitte und Verwendung |
 | --- | --- |
 | **Allgemein** | Sprache, NTP-Server/Zeitzone und geografische Lage. Breiten- und Längengrad werden für Timer mit Sonnenaufgang/Sonnenuntergang benötigt. |
-| **Netzwerk** | WLAN-Zugangsdaten, optional fester Accesspoint (BSSID), IP-Konfiguration und Ethernet/W5500 einschließlich der SPI-GPIOs. |
+| **Netzwerk** | WLAN-Zugangsdaten, optional fester Accesspoint (BSSID), IP-Konfiguration und Ethernet/W5500. Die GPIO-Zuweisung liegt unter Gerät. |
 | **Integrationen** | MQTT-Broker/Topic/Zugangsdaten, Home-Assistant-Discovery und homee. Home-Assistant-Discovery setzt eingerichtetes und aktiviertes MQTT voraus. |
-| **Gerät** | Globaler Schalter für die Positionssteuerung, JAROLIFT-Protokolleinstellungen, Rollläden, Gruppen und GPIO-Zuweisung. Hier werden unter anderem Controller-Seriennummer/Masterkeys, Gerätezähler und Anlernmethode eingestellt, Rollläden aktiviert und benannt, Motoren angelernt sowie Gruppen definiert. |
+| **Gerät** | Globaler Schalter für die Positionssteuerung, JAROLIFT-Protokolleinstellungen, Rollläden, Gruppen und GPIO-Zuweisung einschließlich W5500, Platinen-Preset und Status-LED. Hier werden unter anderem Controller-Seriennummer/Masterkeys, Gerätezähler und Anlernmethode eingestellt, Rollläden aktiviert und benannt, Motoren angelernt sowie Gruppen definiert. |
 | **Zugriff & Wartung** | Optionale WebUI-Authentifizierung und das separate Service-Passwort mit dem Telnet-Schalter. Siehe [Zugänge und Passwörter](#zugänge-und-passwörter). |
 
 Für WLAN gibt es getrennte Suchbuttons für **SSID** und **Accesspoint/BSSID**. Ein gefundenes Netz beziehungsweise einen Accesspoint im Dialog auswählen; versteckte SSIDs lassen sich weiterhin manuell eingeben. Eine leere BSSID erlaubt die automatische Accesspoint-Auswahl. Mit fester BSSID wird nur dieser Accesspoint verwendet. Bei Änderung der SSID wird die bisherige BSSID zurückgesetzt.
@@ -305,6 +305,28 @@ Für WLAN gibt es getrennte Suchbuttons für **SSID** und **Accesspoint/BSSID**.
 Die Positionssteuerung wird unter **Gerät** zentral aktiviert. Jeder Rollladen wird anschließend separat auf der **Service-Seite** kalibriert. Auch Originalfernbedienungen werden dort beim ausgewählten Rollladen zugeordnet; eine manuelle Seriennummern-Eingabe in den Einstellungen entfällt.
 
 Änderungen werden automatisch gespeichert. **Änderungen an GPIOs und JAROLIFT-Protokolleinstellungen benötigen einen Neustart.** Für Oberfläche und sprachabhängige Meldungen stehen Deutsch und Englisch zur Verfügung.
+
+Unter **Einstellungen → Gerät → GPIO-Zuweisung** werden CC1101, W5500 und die
+Status-LED gemeinsam konfiguriert. Unter Netzwerk → Ethernet führt
+**GPIO-Zuweisung öffnen** direkt dorthin. Das Preset
+**RF-Gateway-433 v0.0.1 (ESP32-S3)** übernimmt mit **Belegung übernehmen** die
+[dokumentierten Platinenanschlüsse](https://github.com/dewenni/RF-Gateway-433/blob/main/GPIO.md),
+einschließlich Grün an GPIO10 und Rot an GPIO43. Es aktiviert Ethernet nicht und
+ändert keine Netzwerkparameter, Masterkeys, Seriennummern oder Zähler. Die Felder
+bleiben manuell bearbeitbar; abweichende Belegungen erscheinen als
+**Benutzerdefiniert**. Das Preset ist nur auf ESP32-S3 verfügbar. GPIO- und
+LED-Änderungen werden nach dem Speichern erst bei einem manuellen Neustart wirksam.
+
+Die optionale zweifarbige Anzeige verwendet zwei diskrete, HIGH-aktive Ausgänge:
+Grün bedeutet betriebsbereit, Rot nicht betriebsbereit. Im Setup-Modus blinken
+Rot und Grün abwechselnd. Grün setzt eine erfolgreiche CC1101-/Senderinitialisierung,
+konfigurierte Masterkeys, eine gültige Seriennummer und eine aktivierte
+Netzwerkverbindung mit IP voraus. Bei aktiviertem MQTT muss auch die
+Brokerverbindung bestehen. Die Ursache wird im GPIO-Bereich angezeigt. Die LED
+bestätigt weder passende Motorschlüssel noch Funkreichweite oder Motorreaktion.
+Alte Konfigurationen behalten die einfarbige Setup-Anzeige; `-1` deaktiviert einen
+LED-Ausgang. Beim Einschalten kann die rote LED durch ROM-Ausgaben kurz aufleuchten.
+Der S3-Build verwendet USB-CDC für die serielle Diagnose und hält UART0-GPIO43/44 frei.
 
 <img style="width: 500px;" src="./Doc/webUI_settings.png">
 

@@ -2,6 +2,30 @@
 // localization texts
 // --------------------------------------
 const user_translations = {
+  gpio_open: {"de": "GPIO-Zuweisung öffnen", "en": "Open GPIO assignment"},
+  gpio_preset: {"de": "Platinen-Preset", "en": "Board preset"},
+  gpio_custom: {"de": "Benutzerdefiniert", "en": "Custom"},
+  gpio_apply: {"de": "Belegung übernehmen", "en": "Apply pin assignment"},
+  gpio_preset_note: {"de": "Übernimmt Funk-, Ethernet- und LED-GPIOs. Ethernet wird nicht automatisch aktiviert. GPIO- und LED-Änderungen werden erst nach einem Neustart wirksam. Das Platinen-Preset ist nur für ESP32-S3 verfügbar.", "en": "Applies radio, Ethernet and LED pins. Ethernet is not enabled automatically. GPIO and LED changes take effect after a restart. The board preset is only available for ESP32-S3."},
+  gpio_applied: {"de": "Belegung übernommen. Nach dem Speichern ist ein Neustart erforderlich.", "en": "Pin assignment applied. A restart is required after saving."},
+  gpio_rejected: {"de": "Das Preset konnte auf diesem Gerät nicht übernommen werden.", "en": "The preset could not be applied on this device."},
+  gpio_status_led: {"de": "Status-LED", "en": "Status LED"},
+  gpio_led_mode: {"de": "LED-Ansteuerung", "en": "LED mode"},
+  gpio_led_single: {"de": "Einfarbig – bisherige Setup-Anzeige", "en": "Single colour – legacy setup indication"},
+  gpio_led_dual: {"de": "Zweifarbig – Betriebszustand", "en": "Two colours – operating status"},
+  gpio_led_setup: {"de": "Setup-Anzeige (GPIO)", "en": "Setup indication (GPIO)"},
+  gpio_led_ready: {"de": "Betriebsbereit (GPIO)", "en": "Ready (GPIO)"},
+  gpio_led_not_ready: {"de": "Nicht betriebsbereit (GPIO)", "en": "Not ready (GPIO)"},
+  gpio_led_note: {"de": "Diskrete, HIGH-aktive Ausgänge; -1 deaktiviert den Ausgang. Die Anzeige beruht auf den Geräte- und Verbindungszuständen und bestätigt weder passende Motorschlüssel noch die Funkreichweite.", "en": "Discrete, active-high outputs; -1 disables the output. The indication is based on device and connection states and does not confirm matching motor keys or radio range."},
+  gpio_led_states: {"de": "Zweifarbig leuchtet der Ausgang des jeweiligen Betriebszustands dauerhaft; im Setup blinken beide Ausgänge abwechselnd. Einfarbig blinkt nur im Setup.", "en": "With two colours, the output for the current operating state stays on; in setup, both outputs blink alternately. With one colour, it blinks only in setup."},
+  gpio_ready: {"de": "Betriebsbereit", "en": "Ready"},
+  gpio_setup: {"de": "Setup-Modus aktiv", "en": "Setup mode active"},
+  gpio_radio_error: {"de": "Nicht betriebsbereit: CC1101-Initialisierung fehlgeschlagen.", "en": "Not ready: CC1101 initialization failed."},
+  gpio_keys_error: {"de": "Nicht betriebsbereit: Masterkeys fehlen.", "en": "Not ready: master keys missing."},
+  gpio_serial_error: {"de": "Nicht betriebsbereit: Seriennummer fehlt oder ist ungültig.", "en": "Not ready: serial number missing or invalid."},
+  gpio_network_error: {"de": "Nicht betriebsbereit: keine aktivierte Netzwerkverbindung verfügbar.", "en": "Not ready: no enabled network connection available."},
+  gpio_mqtt_error: {"de": "Nicht betriebsbereit: MQTT aktiviert, aber nicht verbunden.", "en": "Not ready: MQTT enabled but disconnected."},
+
   help_wiring_title: {"de": "Anschlussreferenz", "en": "Wiring reference"},
   help_mqtt_topics: {"de": "Befehle und Status", "en": "Commands and status"},
   help_mqtt_title: {"de": "MQTT und Home Assistant", "en": "MQTT and Home Assistant"},
@@ -285,10 +309,6 @@ const user_translations = {
     de: "Timer",
     en: "Timer",
   },
-  led_setup: {
-    de: "LED-Setup-Mode",
-    en: "LED-Setup-Mode",
-  },
   learn_mode: {
     de: "neuer Anlernmodus",
     en: "new learn mode",
@@ -354,8 +374,8 @@ const user_translations = {
     en: "Here you must define the blinds that should be controlled by the ESP32.",
   },
   info_gpios: {
-    de: "Hier müssen die GPIOs definiert werden, an denen das CC1101 Funkmodul angeschlossen ist. Dies ist abhängig von Ihrem Hardware-Setup.",
-    en: "Here you must define the GPIOs to which the CC1101 radio module is connected. This depends on your hardware setup.",
+    de: "GPIO-Zuweisung für CC1101, W5500 und Status-LED. Die Werte müssen zur tatsächlichen Verdrahtung passen.",
+    en: "GPIO assignment for the CC1101, W5500 and status LED. The values must match the actual wiring.",
   },
   help: {
     de: "Hilfe",

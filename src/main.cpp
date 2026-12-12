@@ -4,6 +4,7 @@
 #include <esp_ota_ops.h>
 #include <basics.h>
 #include <config.h>
+#include <hardware.h>
 #include <homee.h>
 #include <jarolift.h>
 #include <message.h>
@@ -14,7 +15,6 @@
 
 /* D E C L A R A T I O N S ****************************************************/
 static muTimer heartbeat = muTimer();      // timer for heartbeat signal
-static muTimer setupModeTimer = muTimer(); // timer for heartbeat signal
 static muTimer wdtTimer = muTimer();       // timer to reset wdt
 
 static EspSysUtil::MRD32 *mrd;  // Multi-Reset-Detector
@@ -204,14 +204,7 @@ void loop() {
     mqttCyclic();
   }
 
-  if (setupMode) {
-    // LED to Signal Setup-Mode
-    if (config.gpio.led_setup <= 0) {
-      digitalWrite(LED_BUILTIN, setupModeTimer.cycleOnOff(100, 500));
-    } else {
-      digitalWrite(config.gpio.led_setup, setupModeTimer.cycleOnOff(100, 500));
-    }
-  }
+  statusLedCyclic();
 
   main_reboot = false; // reset reboot flag
 }

@@ -279,19 +279,8 @@
               <br />
               <label for="cfg_eth_hostname" data-i18n="hostname"></label>
               <input type="text" id="cfg_eth_hostname" name="eth_hostname" />
-              <div class="settings-fields"><div class="settings-field settings-field--compact"><label for="cfg_eth_gpio_sck">GPIO CLK</label><input type="number" id="cfg_eth_gpio_sck" name="eth_gpio_sck" /></div>
-              <div class="settings-field settings-field--compact"><label for="cfg_eth_gpio_mosi">GPIO MOSI</label><input
-                type="number"
-                id="cfg_eth_gpio_mosi"
-                name="eth_gpio_mosi" /></div>
-              <div class="settings-field settings-field--compact"><label for="cfg_eth_gpio_miso">GPIO MISO</label><input
-                type="number"
-                id="cfg_eth_gpio_miso"
-                name="eth_gpio_miso" /></div>
-              <div class="settings-field settings-field--compact"><label for="cfg_eth_gpio_cs">GPIO CS</label><input type="number" id="cfg_eth_gpio_cs" name="eth_gpio_cs" /></div>
-              <div class="settings-field settings-field--compact"><label for="cfg_eth_gpio_irq">GPIO INT</label><input type="number" id="cfg_eth_gpio_irq" name="eth_gpio_irq" /></div>
-              <div class="settings-field settings-field--compact"><label for="cfg_eth_gpio_rst">GPIO RST</label><input type="number" id="cfg_eth_gpio_rst" name="eth_gpio_rst" /></div>
-              </div><div class="section-header">
+              <button type="button" class="outline" data-ui-local id="p12_gpio_open" data-i18n="gpio_open"></button>
+              <div class="section-header">
                 <label for="cfg_wifi_static_ip" data-i18n="static_ip"></label>
                 <div class="switch-container">
                   <input
@@ -1224,7 +1213,7 @@
               <br />
             </details>
 
-<details name="settings-device">
+<details name="settings-device" id="p12_gpio_section">
               <summary data-i18n="gpio"></summary>
               <br />
               <div class="info-box">
@@ -1232,6 +1221,19 @@
                 <div class="info-text" data-i18n="info_gpios"></div>
               </div>
               <br />
+              <div class="settings-fields">
+                <div class="settings-field">
+                  <label for="p12_gpio_preset" data-i18n="gpio_preset"></label>
+                  <select id="p12_gpio_preset" data-ui-local>
+                    <option value="custom" data-i18n="gpio_custom"></option>
+                    <option id="p12_gpio_gateway" value="rf-gateway-433-v001" disabled>RF-Gateway-433 v0.0.1 (ESP32-S3)</option>
+                  </select>
+                </div>
+                <button type="button" id="p12_gpio_apply" data-ui-local data-i18n="gpio_apply" disabled></button>
+              </div>
+              <p class="muted" data-i18n="gpio_preset_note"></p>
+              <p id="p12_gpio_feedback" role="status" hidden></p>
+              <h3>CC1101</h3>
               <div class="settings-fields"><div class="settings-field settings-field--compact"><label for="cfg_gpio_gdo0">GDO0</label><input
                 class="num-input"
                 name="gdo0"
@@ -1268,13 +1270,42 @@
                 type="number"
                 id="cfg_gpio_cs"
                 placeholder="-1 to disable" /></div>
-              <div class="settings-field settings-field--compact"><label for="cfg_gpio_led_setup" data-i18n="led_setup"></label><input
-                class="num-input"
-                name="led_setup"
+              </div>
+              <h3>Ethernet (W5500)</h3>
+              <div class="settings-fields"><div class="settings-field settings-field--compact"><label for="cfg_eth_gpio_sck">GPIO CLK</label><input type="number" id="cfg_eth_gpio_sck" name="eth_gpio_sck" /></div>
+              <div class="settings-field settings-field--compact"><label for="cfg_eth_gpio_mosi">GPIO MOSI</label><input
                 type="number"
-                id="cfg_gpio_led_setup"
-                placeholder="-1 to disable" /></div>
-            </div></details>
+                id="cfg_eth_gpio_mosi"
+                name="eth_gpio_mosi" /></div>
+              <div class="settings-field settings-field--compact"><label for="cfg_eth_gpio_miso">GPIO MISO</label><input
+                type="number"
+                id="cfg_eth_gpio_miso"
+                name="eth_gpio_miso" /></div>
+              <div class="settings-field settings-field--compact"><label for="cfg_eth_gpio_cs">GPIO CS</label><input type="number" id="cfg_eth_gpio_cs" name="eth_gpio_cs" /></div>
+              <div class="settings-field settings-field--compact"><label for="cfg_eth_gpio_irq">GPIO INT</label><input type="number" id="cfg_eth_gpio_irq" name="eth_gpio_irq" /></div>
+              <div class="settings-field settings-field--compact"><label for="cfg_eth_gpio_rst">GPIO RST</label><input type="number" id="cfg_eth_gpio_rst" name="eth_gpio_rst" /></div>
+              </div>
+              <h3 data-i18n="gpio_status_led"></h3>
+              <label for="cfg_gpio_led_mode" data-i18n="gpio_led_mode"></label>
+              <select id="cfg_gpio_led_mode">
+                <option value="0" data-i18n="gpio_led_single"></option>
+                <option value="1" data-i18n="gpio_led_dual"></option>
+              </select>
+              <div class="settings-fields">
+                <div class="settings-field settings-field--compact">
+                  <label id="p12_gpio_led_primary_label" for="cfg_gpio_led_setup" data-i18n="gpio_led_setup"></label>
+                  <input type="number" id="cfg_gpio_led_setup" name="led_setup" min="-1" />
+                </div>
+                <div class="settings-field settings-field--compact" id="p12_gpio_led_red_field" hidden>
+                  <label for="cfg_gpio_led_red" data-i18n="gpio_led_not_ready"></label>
+                  <input type="number" id="cfg_gpio_led_red" name="led_red" min="-1" />
+                </div>
+              </div>
+              <p class="muted" data-i18n="gpio_led_note"></p>
+              <p class="muted" data-i18n="gpio_led_states"></p>
+              <span id="p12_operating_state" hidden></span>
+              <p id="p12_operating_status" role="status"></p>
+            </details>
 </section>
 <section id="p12_settings_maintenance" class="settings-panel" data-settings-group="maintenance" data-settings-label="settings_maintenance"><h2 data-i18n="settings_maintenance"></h2>
 <details name="settings-maintenance">

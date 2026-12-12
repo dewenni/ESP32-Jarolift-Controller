@@ -1,5 +1,6 @@
 
 #include <basics.h>
+#include <hardware.h>
 #include <jarolift.h>
 #include <shutterPosition.h>
 #include <remoteMapping.h>
@@ -240,6 +241,24 @@ void webCallback(const char *elementId, const char *value) {
     config.homee.thirdPosition = EspStrUtil::stringToBool(value);
   }
 
+  // Apply every board pin in one loop-task callback; hardware changes at reboot.
+  if (strcmp(elementId, "p12_gpio_apply") == 0) {
+    if (applyBoardPreset(value)) {
+      updateHardwareElements("applied");
+      ESP_LOGI(TAG, "RF-Gateway-433 GPIO preset applied; restart required");
+    } else {
+      ESP_LOGW(TAG, "Rejected unsupported GPIO preset");
+      updateHardwareElements("rejected");
+    }
+    return;
+  }
+  if (strcmp(elementId, "cfg_gpio_led_mode") == 0) {
+    config.gpio.led_mode = strcmp(value, "1") == 0 ? 1 : 0;
+  }
+  if (strcmp(elementId, "cfg_gpio_led_red") == 0) {
+    config.gpio.led_red = strtol(value, nullptr, 10);
+  }
+
   // Hardware
   if (strcmp(elementId, "cfg_gpio_gdo0") == 0) {
     config.gpio.gdo0 = strtoul(value, NULL, 10);
@@ -261,6 +280,10 @@ void webCallback(const char *elementId, const char *value) {
   }
   if (strcmp(elementId, "cfg_gpio_led_setup") == 0) {
     config.gpio.led_setup = strtoul(value, NULL, 10);
+  }
+
+  if (strncmp(elementId, "cfg_gpio_", 9) == 0 || strncmp(elementId, "cfg_eth_gpio_", 13) == 0) {
+    updateHardwareElements();
   }
 
   // Jarolift settings

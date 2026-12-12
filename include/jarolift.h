@@ -3,6 +3,7 @@
 void jaroCmdSetDevCnt(uint16_t value);
 void jaroCmdReInit();
 bool getCC1101State();
+bool jaroRadioReady(); // cached initialization result; no SPI query
 uint8_t getCC1101Rssi();
 uint16_t jaroGetDevCnt();
 

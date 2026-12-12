@@ -1,6 +1,7 @@
 #include <Dusk2Dawn.h>
 #include <EspStrUtil.h>
 #include <basics.h>
+#include <hardware.h>
 #include <github.h>
 #include <jarolift.h>
 #include <shutterPosition.h>
@@ -120,6 +121,8 @@ void updateSystemInfoElements() {
     webUI.addJson(jsonDoc, "p09_eth_full_duplex", "---");
   }
 
+  webUI.addJson(jsonDoc, "p12_operating_state", int(operatingState()));
+
   // MQTT Status
   webUI.addJson(jsonDoc, "p09_mqtt_status", config.mqtt.enable ? WEB_TXT::ACTIVE[config.lang] : WEB_TXT::INACTIVE[config.lang]);
   const char *mqttConnection = mqttIsConnecting() ? WEB_TXT::CONNECTING[config.lang]
@@ -187,6 +190,8 @@ void updateSystemInfoElements() {
  * @return  none
  * *******************************************************************/
 void updateSystemInfoElementsStatic() {
+
+  updateHardwareElements();
 
   webUI.initJsonBuffer(jsonDoc);
 

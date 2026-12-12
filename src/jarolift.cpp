@@ -18,6 +18,7 @@ static const char *TAG = "JARO"; // LOG TAG
 std::queue<JaroCommand> jaroCmdQueue;
 
 JaroliftController jarolift;
+static bool radioConnected = false;
 
 /**
  * *******************************************************************
@@ -154,13 +155,16 @@ void jaroliftSetup() {
 
   // initialize
   ESP_LOGI(TAG, "initializing the CC1101 Transceiver");
-  jarolift.setGPIO(config.gpio.sck, config.gpio.miso, config.gpio.mosi, config.gpio.cs, config.gpio.gdo0, config.gpio.gdo2);
+  // Key/serial changes may reinitialize the radio; edited pins still wait for reboot.
+  static const s_cfg_gpio bootGpio = config.gpio;
+  jarolift.setGPIO(bootGpio.sck, bootGpio.miso, bootGpio.mosi, bootGpio.cs, bootGpio.gdo0, bootGpio.gdo2);
   jarolift.setKeys(config.jaro.masterMSB, config.jaro.masterLSB);
   jarolift.setBaseSerial(config.jaro.serial);
   jarolift.setLegacyLearnMode(!config.jaro.learn_mode);
   jarolift.begin();
 
-  if (jarolift.getCC1101State()) {
+  radioConnected = jarolift.getCC1101State();
+  if (radioConnected) {
     ESP_LOGI(TAG, "CC1101 Transceiver connected!");
   } else {
     ESP_LOGE(TAG, "CC1101 Transceiver NOT connected!");
@@ -171,10 +175,11 @@ void jaroliftSetup() {
   jarolift.setRemoteCallback(mqttSendRemote);
 }
 
-void jaroCmdReInit() { shutterPositionManual(0xffff); jaroliftSetup(); };
+void jaroCmdReInit() { shutterPositionManual(0xffff); if (!setupMode) jaroliftSetup(); };
 void jaroCmdSetDevCnt(uint16_t value) { jarolift.setDeviceCounter(value); };
 uint16_t jaroGetDevCnt() { return jarolift.getDeviceCounter(); };
-bool getCC1101State() { return jarolift.getCC1101State(); };
+bool jaroRadioReady() { return jarolift.ready() && radioConnected; }
+bool getCC1101State() { return radioConnected = jarolift.getCC1101State(); };
 uint8_t getCC1101Rssi() { return jarolift.getRssi(); }
 
 /**

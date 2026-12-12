@@ -296,9 +296,9 @@ Settings are organised into five categories. Within a category, expand the secti
 | Category | Sections and purpose |
 | --- | --- |
 | **General** | Language, NTP server/time zone and geographic location. Latitude and longitude are used for sunrise/sunset timers. |
-| **Network** | WiFi credentials, optional fixed access point (BSSID), IP configuration and Ethernet/W5500 configuration including SPI GPIOs. |
+| **Network** | WiFi credentials, optional fixed access point (BSSID), IP configuration and Ethernet/W5500 configuration. GPIO assignment is under Device. |
 | **Integrations** | MQTT broker/topic/credentials, Home Assistant discovery and homee. Home Assistant discovery requires MQTT to be configured and enabled. |
-| **Device** | Global positioning switch, JAROLIFT protocol settings, shutters, groups and GPIO assignment. Configure controller serial/master keys, device counter and learning method here; enable and name shutters, pair motors and define groups. |
+| **Device** | Global positioning switch, JAROLIFT protocol settings, shutters, groups and GPIO assignment including W5500, the board preset and status LED. Configure controller serial/master keys, device counter and learning method here; enable and name shutters, pair motors and define groups. |
 | **Access & maintenance** | Optional WebUI authentication and the separate service password with the Telnet enable switch. See [Access and passwords](#access-and-passwords). |
 
 WiFi offers separate search buttons for **SSID** and **access point/BSSID**. Select a detected entry in the dialog or enter a hidden SSID manually. Leaving BSSID empty allows automatic access-point selection. A fixed BSSID binds the connection to that access point; changing the SSID clears the previous BSSID.
@@ -306,6 +306,26 @@ WiFi offers separate search buttons for **SSID** and **access point/BSSID**. Sel
 Positioning is enabled globally under **Device**, but each shutter must be calibrated separately on the **Service** page. Original remote associations are also managed on **Service**, next to the selected shutter; they are no longer entered manually in Settings.
 
 Changes are saved automatically. **GPIO and JAROLIFT protocol changes require a restart.** German and English are available for the interface and language-dependent messages.
+
+**Settings → Device → GPIO assignment** groups the CC1101, W5500 and status LED
+pins. **Open GPIO assignment** under Network → Ethernet links to this section.
+The **RF-Gateway-433 v0.0.1 (ESP32-S3)** preset applies the
+[documented board pins](https://github.com/dewenni/RF-Gateway-433/blob/main/GPIO.md)
+with **Apply pin assignment**, including green on GPIO10 and red on GPIO43.
+It does not enable Ethernet or change network parameters, master keys, serial
+numbers or counters. Pins remain editable; differing assignments are shown as
+**Custom**. The preset is only available on ESP32-S3. GPIO and LED changes take
+effect after saving and a manual restart.
+
+The optional two-colour indication uses two discrete, active-high outputs:
+green means ready, red means not ready, and alternating red/green means setup
+mode. Readiness requires successful CC1101/transmitter initialization, configured
+master keys, a valid serial number and an enabled network connection with an IP
+address. MQTT must also be connected if enabled. The GPIO section shows the
+reason when not ready. This does not confirm matching motor keys, radio range
+or motor response. Older configurations retain the single-colour setup indicator;
+`-1` disables an LED output. ROM output may briefly light the red LED at power-on.
+The S3 build uses USB CDC for serial diagnostics, keeping UART0 GPIO43/44 free.
 
 <img style="width: 700px;" src="./Doc/webUI_settings.png">
 
