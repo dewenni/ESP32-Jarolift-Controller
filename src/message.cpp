@@ -1,6 +1,7 @@
 #include <basics.h>
 #include <message.h>
 #include <telnet.h>
+#include <ctype.h>
 
 /* D E C L A R A T I O N S ****************************************************/
 #define MSG_BUF_SIZE 1024 // buffer size for messaging
@@ -16,6 +17,16 @@ static int sampleIndex = 0;
 static const char *TAG = "MSG"; // LOG TAG
 s_logdata logData;
 static portMUX_TYPE logMux = portMUX_INITIALIZER_UNLOCKED;
+// IDF may deliver prefix, body and newline in separate calls. Keep concurrent
+// tasks separate without allocations; excess unfinished lines are flushed.
+struct PendingLogLine {
+  TaskHandle_t task = nullptr;
+  char text[MAX_LOG_ENTRY] = {};
+  size_t length = 0;
+  bool escape = false;
+};
+static PendingLogLine pendingLogLines[4];
+static unsigned nextPendingLogLine = 0;
 esp_log_level_t logLevel = ESP_LOG_INFO;
 
 static muTimer checkHeapTimer = muTimer();
@@ -119,40 +130,95 @@ void setLogLevel(uint8_t level) {
  * @param   format, args
  * @return  vprintf(format, args)
  * *******************************************************************/
+// Called with logMux held. Only remove the numeric IDF timestamp immediately
+// after the severity, never parentheses in the tag or message body.
+static void storeLogLine(const char *message, const char *timestamp) {
+  while (isspace(static_cast<unsigned char>(*message))) ++message;
+  if (!*message) return;
+  char cleaned[MAX_LOG_ENTRY];
+  const char *suffix = nullptr;
+  if (strchr("EWIDV", message[0]) && message[1] == ' ' && message[2] == '(') {
+    const char *end = message + 3;
+    while (isdigit(static_cast<unsigned char>(*end))) ++end;
+    if (end > message + 3 && *end == ')' && end[1] == ' ') suffix = end + 1;
+  }
+  if (suffix) {
+    snprintf(cleaned, sizeof(cleaned), "%c %s", message[0], suffix);
+    message = cleaned;
+  }
+  char entry[MAX_LOG_ENTRY] = {};
+  const int prefixLength = snprintf(entry, sizeof(entry), "[%s]  ", timestamp);
+  if (prefixLength < 0) return;
+  size_t length = static_cast<size_t>(prefixLength);
+  if (length >= sizeof(entry)) length = sizeof(entry) - 1;
+  // Truncate the message deliberately at the existing entry limit.
+  while (*message && length < sizeof(entry) - 1) entry[length++] = *message++;
+  entry[length] = '\0';
+  memcpy(logData.buffer[logData.lastLine], entry, sizeof(entry));
+  logData.lastLine = (logData.lastLine + 1) % MAX_LOG_LINES;
+  if (logData.count < MAX_LOG_LINES) ++logData.count;
+  ++logData.revision;
+}
+
+static void captureLogFragment(const char *fragment, TaskHandle_t task, const char *timestamp) {
+  portENTER_CRITICAL(&logMux);
+  PendingLogLine *line = nullptr;
+  for (auto &pending : pendingLogLines) {
+    if (pending.task == task) { line = &pending; break; }
+  }
+  if (!line) {
+    for (auto &pending : pendingLogLines) {
+      if (!pending.task) { line = &pending; break; }
+    }
+  }
+  if (!line) {
+    line = &pendingLogLines[nextPendingLogLine++ % 4];
+    storeLogLine(line->text, timestamp);
+    *line = PendingLogLine{};
+  }
+  line->task = task;
+  for (const char *p = fragment; *p; ++p) {
+    if (*p == '\n') {
+      storeLogLine(line->text, timestamp);
+      line->length = 0;
+      line->text[0] = '\0';
+      line->escape = false;
+    } else if (*p == '\033') {
+      line->escape = true;
+    } else if (line->escape) {
+      if (*p == 'm') line->escape = false;
+    } else if (*p != '\r' && line->length < sizeof(line->text) - 1) {
+      line->text[line->length++] = *p;
+      line->text[line->length] = '\0';
+    }
+    // Discard overflow until newline rather than creating spurious log rows.
+  }
+  if (line->length == 0 && !line->escape) line->task = nullptr;
+  portEXIT_CRITICAL(&logMux);
+}
+
 int custom_vprintf(const char *format, va_list args) {
   // create a copy of va_list
   va_list args_copy;
   va_copy(args_copy, args);
 
   char raw_message[MAX_LOG_ENTRY];
-  char cleaned_message[MAX_LOG_ENTRY];
 
   // copy message to raw_message
-  vsnprintf(raw_message, sizeof(raw_message), format, args_copy);
+  const int length = vsnprintf(raw_message, sizeof(raw_message), format, args_copy);
 
-  // remove timestamp from message
-  const char *start = strchr(raw_message, '(');
-  const char *end = strchr(raw_message, ')');
-  if (start != NULL && end != NULL && end > start) {
-    // copy the part before '('
-    size_t prefix_len = start - raw_message;
-    strncpy(cleaned_message, raw_message, prefix_len);
-    cleaned_message[prefix_len] = '\0';
-
-    // copy the part after ')'
-    strncat(cleaned_message, end + 1, sizeof(cleaned_message) - prefix_len - 1);
-  } else {
-    // no timestamp found
-    strncpy(cleaned_message, raw_message, sizeof(cleaned_message));
+  if (length >= 0) {
+    const TaskHandle_t task = xTaskGetCurrentTaskHandle();
+    const char *timestamp = EspStrUtil::getDateTimeString();
+    captureLogFragment(raw_message, task, timestamp);
+    // The terminating newline may have been truncated as well.
+    if (length >= static_cast<int>(sizeof(raw_message))) captureLogFragment("\n", task, timestamp);
   }
-
-  // add to log buffer
-  addLogBuffer(cleaned_message);
 
   // forward to telnet stream
   if (telnetIF.serialStream) {
-    telnet.printf("%s", cleaned_message);
-    telnetShell();
+    telnet.printf("%s", raw_message);
+    if (strchr(raw_message, '\n')) telnetShell();
   }
 
   // release copy of va_list
@@ -170,6 +236,7 @@ int custom_vprintf(const char *format, va_list args) {
  * *******************************************************************/
 void clearLogBuffer() {
   portENTER_CRITICAL(&logMux);
+  for (auto &pending : pendingLogLines) pending = PendingLogLine{};
   logData.lastLine = 0;
   logData.count = 0;
   ++logData.revision;
@@ -209,16 +276,10 @@ void readLogBatch(bool full, uint32_t cursor, LogBatch &batch) {
  * @return  none
  * *******************************************************************/
 void addLogBuffer(const char *message) {
-  if (strlen(message) != 0) {
-    char entry[MAX_LOG_ENTRY] = {};
-    snprintf(entry, sizeof(entry), "[%s]  %s", EspStrUtil::getDateTimeString(), message);
-    portENTER_CRITICAL(&logMux);
-    memcpy(logData.buffer[logData.lastLine], entry, sizeof(entry));
-    logData.lastLine = (logData.lastLine + 1) % MAX_LOG_LINES; // update the lastLine index in a circular manner
-    if (logData.count < MAX_LOG_LINES) ++logData.count;
-    ++logData.revision;
-    portEXIT_CRITICAL(&logMux);
-  }
+  const char *timestamp = EspStrUtil::getDateTimeString();
+  portENTER_CRITICAL(&logMux);
+  storeLogLine(message, timestamp);
+  portEXIT_CRITICAL(&logMux);
 }
 
 /**

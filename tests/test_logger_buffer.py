@@ -10,7 +10,7 @@ header = (ROOT / 'include/message.h').read_text().replace('#include <Arduino.h>'
 
 
 def function(name):
-    start = re.search(r'^(?:void|uint32_t) ' + name + r'\(', source, re.M).start()
+    start = re.search(r'^(?:static )?(?:void|uint32_t|int) ' + name + r'\(', source, re.M).start()
     start = source.rfind('\n', 0, start) + 1
     end = source.index('{', start) + 1
     depth = 1
@@ -25,7 +25,17 @@ code = r'''
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
+#include <cctype>
+#include <cstdarg>
+#include <string>
 HEADER
+using TaskHandle_t = unsigned;
+PENDING
+TaskHandle_t currentTask = 1;
+TaskHandle_t xTaskGetCurrentTaskHandle() { return currentTask; }
+struct { bool serialStream = false; } telnetIF;
+struct { void printf(const char *, ...) {} } telnet;
+void telnetShell() {}
 s_logdata logData{};
 int logMux;
 #define portENTER_CRITICAL(x) ((void)0)
@@ -88,10 +98,61 @@ int main() {
   addLogBuffer(longMessage);
   readLogBatch(false, 1, batch);
   assert(batch.count == 1 && strlen(batch.entries[0]) == MAX_LOG_ENTRY-1);
+  clearLogBuffer();
+  captureLogFragment("E (123) wifi:", 1, "time");
+  captureLogFragment("sta is connecting, cannot set config", 1, "time");
+  assert(logData.count == 0);
+  captureLogFragment("\n", 1, "time");
+  readLogBatch(true, 0, batch);
+  assert(batch.count == 1);
+  assert(strcmp(batch.entries[0], "[time]  E  wifi:sta is connecting, cannot set config") == 0);
+  captureLogFragment("\r\n  \t\n\033[0m\n", 1, "time");
+  assert(logData.count == 1); // no empty/whitespace/ANSI-only rows
+  captureLogFragment("\033[0;31mI (456) MQTT: retry (backoff level 1)\033[0m\n", 1, "time");
+  assert(strstr(logData.buffer[1], "I  MQTT: retry (backoff level 1)"));
+  captureLogFragment("plain (123) text\nI (oops) TAG: unchanged\n", 1, "time");
+  assert(strstr(logData.buffer[2], "plain (123) text"));
+  assert(strstr(logData.buffer[3], "I (oops) TAG: unchanged"));
+  captureLogFragment("I (1) A: ", 1, "time");
+  captureLogFragment("W (2) B: ", 2, "time");
+  captureLogFragment("second\n", 2, "time");
+  captureLogFragment("first\n", 1, "time");
+  assert(strstr(logData.buffer[4], "W  B: second"));
+  assert(strstr(logData.buffer[5], "I  A: first"));
+  captureLogFragment("discard on clear", 1, "time");
+  clearLogBuffer();
+  captureLogFragment("fresh\n", 1, "time");
+  assert(strcmp(logData.buffer[0], "[time]  fresh") == 0);
+  clearLogBuffer();
+  for (unsigned task = 1; task <= 5; ++task) {
+    char text[8]; snprintf(text, sizeof(text), "task%u", task);
+    captureLogFragment(text, task, "time");
+  }
+  assert(logData.count == 1); // bounded fallback retains the evicted partial line
+  assert(strcmp(logData.buffer[0], "[time]  task1") == 0);
+  for (unsigned task = 2; task <= 5; ++task) captureLogFragment("\n", task, "time");
+  assert(logData.count == 5);
+  clearLogBuffer();
+  // Exercise actual variadic callback, including a truncated newline.
+  auto log = [](const char *format, ...) {
+    va_list args; va_start(args, format);
+    int result = custom_vprintf(format, args);
+    va_end(args); return result;
+  };
+  std::string oversized(MAX_LOG_ENTRY * 2, 'x');
+  assert(log("%s\n", oversized.c_str()) == static_cast<int>(oversized.size() + 1));
+  log("I (%d) TAG: next (%s)\n", 99, "keep");
+  assert(logData.count == 2);
+  assert(strlen(logData.buffer[0]) == MAX_LOG_ENTRY - 1);
+  assert(strcmp(logData.buffer[1], "[time]  I  TAG: next (keep)") == 0);
   puts("PASS: actual logger buffer, all 200 rows, bounded batches, independent cursors, overwrite, clear and revision wrap.");
+  puts("PASS: fragmented/colored logs, empty rows, timestamps, parentheses, concurrent tasks, bounded overflow and truncation.");
 }
-'''.replace('HEADER', header).replace('FUNCTIONS', '\n'.join(function(name) for name in (
-    'clearLogBuffer', 'logRevision', 'readLogBatch', 'addLogBuffer')))
+'''.replace('HEADER', header).replace('PENDING', source[
+    source.index('struct PendingLogLine {'):source.index('esp_log_level_t logLevel')]
+).replace('FUNCTIONS', '\n'.join(function(name) for name in (
+    'storeLogLine', 'captureLogFragment', 'custom_vprintf',
+    'clearLogBuffer', 'logRevision', 'readLogBatch', 'addLogBuffer'))).replace('nullptr', '0')
 with tempfile.TemporaryDirectory(prefix='jarolift-logger-') as directory:
     cpp = Path(directory) / 'test.cpp'
     cpp.write_text(code)

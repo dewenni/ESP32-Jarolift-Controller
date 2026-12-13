@@ -1,6 +1,7 @@
 #include <ESPmDNS.h>
 #include <WiFi.h>
 #include <algorithm>
+#include <atomic>
 #include <basics.h>
 #include <esp_wifi.h>
 #include <webUI.h>
@@ -10,6 +11,7 @@ s_wifi wifi; // global WiFi information
 
 static muTimer wifiReconnectTimer;
 static int wifi_retry = 0;
+static std::atomic<bool> wifiReconnectPending{false};
 static const char *TAG = "WIFI";
 static auto &ota = EspSysUtil::OTA::getInstance();
 
@@ -29,7 +31,7 @@ static constexpr int MAX_SCAN_RESULTS = 32;
  * *******************************************************************/
 static void onWiFiStationConnected(WiFiEvent_t event, WiFiEventInfo_t info) {
   wifi_retry = 0;
-  ESP_LOGI(TAG, "Connected to AP successfully!");
+  ESP_LOGD(TAG, "Connected to AP successfully!");
 }
 
 /**
@@ -39,8 +41,14 @@ static void onWiFiStationConnected(WiFiEvent_t event, WiFiEventInfo_t info) {
  * @return  none
  * *******************************************************************/
 static void onWiFiStationDisconnected(WiFiEvent_t event, WiFiEventInfo_t info) {
+  const bool wasConnected = wifi.connected;
   wifi.connected = false;
-  ESP_LOGI(TAG, "WiFi-Disconnected");
+  if (wasConnected) {
+    wifiReconnectPending.store(true);
+    ESP_LOGI(TAG, "WiFi disconnected (reason: %u)", info.wifi_sta_disconnected.reason);
+  } else {
+    ESP_LOGD(TAG, "WiFi connection failed (reason: %u)", info.wifi_sta_disconnected.reason);
+  }
 }
 
 /**
@@ -50,11 +58,12 @@ static void onWiFiStationDisconnected(WiFiEvent_t event, WiFiEventInfo_t info) {
  * @return  none
  * *******************************************************************/
 static void onWiFiGotIP(WiFiEvent_t event, WiFiEventInfo_t info) {
-  ESP_LOGI(TAG, "WiFi connected");
+  const bool wasConnected = wifi.connected;
   snprintf(wifi.ipAddress, sizeof(wifi.ipAddress), "%s", WiFi.localIP().toString().c_str());
-  ESP_LOGI(TAG, "IP address: %s", wifi.ipAddress);
+  if (!wasConnected) ESP_LOGI(TAG, "WiFi connected, IP: %s", wifi.ipAddress);
+  else ESP_LOGD(TAG, "IP address: %s", wifi.ipAddress);
   uint8_t *bssid = WiFi.BSSID();
-  ESP_LOGI(TAG, "BSSID: %02X:%02X:%02X:%02X:%02X:%02X, Ch: %d, RSSI: %d dBm",
+  ESP_LOGD(TAG, "BSSID: %02X:%02X:%02X:%02X:%02X:%02X, Ch: %d, RSSI: %d dBm",
            bssid[0], bssid[1], bssid[2], bssid[3], bssid[4], bssid[5],
            (int)WiFi.channel(), (int)WiFi.RSSI());
   wifi.connected = true;
@@ -110,10 +119,10 @@ static void beginWiFiConnection() {
   uint8_t bssid[6];
   if (strlen(config.wifi.bssid) == 17 && parseBSSID(config.wifi.bssid, bssid)) {
     WiFi.begin(config.wifi.ssid, config.wifi.password, 0, bssid);
-    ESP_LOGI(TAG, "WiFi Mode STA - Trying connect to: %s (BSSID lock: %s)", config.wifi.ssid, config.wifi.bssid);
+    ESP_LOGD(TAG, "WiFi Mode STA - Trying connect to: %s (BSSID lock: %s)", config.wifi.ssid, config.wifi.bssid);
   } else {
     WiFi.begin(config.wifi.ssid, config.wifi.password);
-    ESP_LOGI(TAG, "WiFi Mode STA - Trying connect to: %s", config.wifi.ssid);
+    ESP_LOGD(TAG, "WiFi Mode STA - Trying connect to: %s", config.wifi.ssid);
   }
   MDNS.begin(config.wifi.hostname);
 }
@@ -130,11 +139,13 @@ static void checkWiFi() {
     return; // Never reset the network or reboot during an update.
   }
   if (!config.wifi.enable || wifi.connected || eth.connected) {
+    wifiReconnectPending.store(false);
     wifi_retry = 0;
     wifiReconnectTimer.delayReset();
     return;
   }
-  if (!wifiReconnectTimer.delayOnTrigger(true, WIFI_RECONNECT))
+  // Recover a lost connection immediately; failed attempts retain the backoff.
+  if (!wifiReconnectPending.exchange(false) && !wifiReconnectTimer.delayOnTrigger(true, WIFI_RECONNECT))
     return;
   wifiReconnectTimer.delayReset();
   if (wifi_retry < WIFI_RETRY_REBOOT)
@@ -153,10 +164,13 @@ static void checkWiFi() {
     WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
     delay(100);
+  } else {
+    // Cancel a stalled attempt before WiFi.begin() reapplies the STA config.
+    WiFi.disconnect();
   }
   WiFi.mode(WIFI_STA);
   beginWiFiConnection();
-  ESP_LOGI(TAG, "WiFi connection - attempt: %i", wifi_retry);
+  ESP_LOGD(TAG, "WiFi connection - attempt: %i", wifi_retry);
 }
 
 /**
@@ -184,7 +198,8 @@ void setupWiFi() {
 
     // connect to configured wifi AP
     WiFi.mode(WIFI_STA);
-    WiFi.setAutoReconnect(true);
+    // checkWiFi() owns retries, including timeouts and stack recovery.
+    WiFi.setAutoReconnect(false);
     beginWiFiConnection();
   }
 }
