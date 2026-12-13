@@ -15,6 +15,7 @@ static uint32_t heapSamples[HEAP_SAMPLE_COUNT];
 static int sampleIndex = 0;
 static const char *TAG = "MSG"; // LOG TAG
 s_logdata logData;
+static portMUX_TYPE logMux = portMUX_INITIALIZER_UNLOCKED;
 esp_log_level_t logLevel = ESP_LOG_INFO;
 
 static muTimer checkHeapTimer = muTimer();
@@ -168,10 +169,37 @@ int custom_vprintf(const char *format, va_list args) {
  * @return  none
  * *******************************************************************/
 void clearLogBuffer() {
+  portENTER_CRITICAL(&logMux);
   logData.lastLine = 0;
+  logData.count = 0;
+  ++logData.revision;
   for (int i = 0; i < MAX_LOG_LINES; i++) {
     memset(logData.buffer[i], 0, sizeof(logData.buffer[i]));
   }
+  portEXIT_CRITICAL(&logMux);
+}
+
+uint32_t logRevision() {
+  portENTER_CRITICAL(&logMux);
+  const uint32_t revision = logData.revision;
+  portEXIT_CRITICAL(&logMux);
+  return revision;
+}
+
+void readLogBatch(bool full, uint32_t cursor, LogBatch &batch) {
+  portENTER_CRITICAL(&logMux);
+  uint32_t remaining = logData.revision - cursor;
+  batch.reset = full || remaining > logData.count;
+  if (batch.reset) remaining = logData.count;
+  batch.count = remaining < LOG_BATCH_LINES ? remaining : LOG_BATCH_LINES;
+  int index = (logData.lastLine + MAX_LOG_LINES - remaining) % MAX_LOG_LINES;
+  for (uint8_t i = 0; i < batch.count; ++i) {
+    memcpy(batch.entries[i], logData.buffer[index], MAX_LOG_ENTRY);
+    index = (index + 1) % MAX_LOG_LINES;
+  }
+  batch.cursor = logData.revision - remaining + batch.count;
+  batch.more = remaining > batch.count;
+  portEXIT_CRITICAL(&logMux);
 }
 
 /**
@@ -182,8 +210,14 @@ void clearLogBuffer() {
  * *******************************************************************/
 void addLogBuffer(const char *message) {
   if (strlen(message) != 0) {
-    snprintf(logData.buffer[logData.lastLine], sizeof(logData.buffer[logData.lastLine]), "[%s]  %s", EspStrUtil::getDateTimeString(), message);
+    char entry[MAX_LOG_ENTRY] = {};
+    snprintf(entry, sizeof(entry), "[%s]  %s", EspStrUtil::getDateTimeString(), message);
+    portENTER_CRITICAL(&logMux);
+    memcpy(logData.buffer[logData.lastLine], entry, sizeof(entry));
     logData.lastLine = (logData.lastLine + 1) % MAX_LOG_LINES; // update the lastLine index in a circular manner
+    if (logData.count < MAX_LOG_LINES) ++logData.count;
+    ++logData.revision;
+    portEXIT_CRITICAL(&logMux);
   }
 }
 

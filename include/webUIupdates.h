@@ -1,4 +1,5 @@
 #pragma once
+#include <stdint.h>
 
 /* I N C L U D E S ****************************************************/
 
@@ -16,3 +17,4 @@ void webUIupdates();
 void updateGpioSettings();
 void requestGitHubVersion();
 void requestGitHubUpdate();
+void webReadLogBatch(uint32_t clientId, const char *value);

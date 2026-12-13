@@ -5,6 +5,9 @@ local build directories and temporary outputs on GitHub-hosted runners.
 `.github/pages/config.json` is the demo configuration source; `web/sim.json`
 contains simulation data. Neither is a configuration export from a live device.
 
+The live logger uses EspWebUI v0.0.17 pinned in `platformio.ini`. Builds and CI
+fetch the released library; no neighboring local EspWebUI checkout is required.
+
 Both workflows build before running the host regression suite, which requires
 ArduinoJson headers from the installed dependencies. The Ubuntu runner also
 provides Node.js and a C++17 compiler. Both workflows use Python 3.13 and the PlatformIO version pinned in

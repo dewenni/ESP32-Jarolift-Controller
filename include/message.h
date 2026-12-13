@@ -8,6 +8,8 @@
 
 struct s_logdata {
   int lastLine;
+  uint16_t count;
+  uint32_t revision;
   char buffer[MAX_LOG_LINES][MAX_LOG_ENTRY];
 };
 
@@ -18,4 +20,15 @@ void messageSetup();
 void messageCyclic();
 void addLogBuffer(const char *message);
 void clearLogBuffer();
+// Small, chronological copies; never send WebSocket data from the log callback.
+constexpr uint8_t LOG_BATCH_LINES = 8;
+struct LogBatch {
+  char entries[LOG_BATCH_LINES][MAX_LOG_ENTRY];
+  uint32_t cursor;
+  uint8_t count;
+  bool reset;
+  bool more;
+};
+uint32_t logRevision();
+void readLogBatch(bool full, uint32_t cursor, LogBatch &batch);
 void setLogLevel(uint8_t level);

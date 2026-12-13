@@ -28,9 +28,6 @@ static char tmpMessage[300] = {'\0'};
 static bool refreshRequest = false;
 static uint16_t devCntNew, devCntOld = 0;
 static JsonDocument jsonDoc;
-static int logLine, logIdx = 0;
-static bool logReadActive = false;
-JsonDocument jsonLog;
 static const char *TAG = "WEB"; // LOG TAG
 static auto &ota = EspSysUtil::OTA::getInstance();
 static auto &wdt = EspSysUtil::Wdt::getInstance();
@@ -234,80 +231,24 @@ void updateSystemInfoElementsStatic() {
   webUI.wsUpdateWebJSON(jsonDoc);
 }
 
-/**
- * *******************************************************************
- * @brief   check id read log buffer is active
- * @param   none
- * @return  none
- * *******************************************************************/
-bool webLogRefreshActive() { return logReadActive; }
-
-/**
- * *******************************************************************
- * @brief   start reading log buffer
- * @param   none
- * @return  none
- * *******************************************************************/
-void webReadLogBuffer() {
-  logReadActive = true;
-  logLine = 0;
-  logIdx = 0;
-}
-
-/**
- * *******************************************************************
- * @brief   update Logger output
- * @param   none
- * @return  none
- * *******************************************************************/
-void webReadLogBufferCyclic() {
-
-  jsonLog.clear();
-  jsonLog["type"] = "logger";
-  jsonLog["cmd"] = "add_log";
-  JsonArray entryArray = jsonLog["entry"].to<JsonArray>();
-
-  while (logReadActive) {
-
-    if (logLine == 0 && logData.lastLine == 0) {
-      // log empty
-      logReadActive = false;
-      return;
-    }
-    if (config.log.order == 1) {
-      logIdx = (logData.lastLine - logLine - 1) % MAX_LOG_LINES;
-    } else {
-      if (logData.buffer[logData.lastLine][0] == '\0') {
-        // buffer is not full - start reading at element index 0
-        logIdx = logLine % MAX_LOG_LINES;
-      } else {
-        // buffer is full - start reading at element index "logData.lastLine"
-        logIdx = (logData.lastLine + logLine) % MAX_LOG_LINES;
-      }
-    }
-    if (logIdx < 0) {
-      logIdx += MAX_LOG_LINES;
-    }
-    if (logIdx >= MAX_LOG_LINES) {
-      logIdx = 0;
-    }
-    if (logLine == MAX_LOG_LINES - 1) {
-      // end
-      webUI.wsUpdateWebJSON(jsonLog);
-      logReadActive = false;
-      return;
-    } else {
-      if (logData.buffer[logIdx][0] != '\0') {
-        entryArray.add(logData.buffer[logIdx]);
-        logLine++;
-      } else {
-        // no more entries
-        logReadActive = false;
-        webUI.wsUpdateWebJSON(jsonLog);
-        return;
-      }
-    }
-  }
+// Called on the loop task, with one small batch per browser request.
+void webReadLogBatch(uint32_t clientId, const char *value) {
+  JsonDocument request;
+  if (deserializeJson(request, value) || !request["request"].is<uint32_t>() ||
+      (!request["cursor"].isNull() && !request["cursor"].is<uint32_t>())) return;
+  LogBatch batch;
+  readLogBatch(request["cursor"].isNull(), request["cursor"] | 0U, batch);
+  JsonDocument reply;
+  reply["type"] = "loggerEntries";
+  reply["request"] = request["request"].as<uint32_t>();
+  reply["cursor"] = batch.cursor;
+  reply["reset"] = batch.reset;
+  reply["more"] = batch.more;
+  reply["order"] = config.log.order;
+  reply["limit"] = MAX_LOG_LINES;
+  JsonArray entries = reply["entries"].to<JsonArray>();
+  for (uint8_t i = 0; i < batch.count; ++i) entries.add(batch.entries[i]);
+  webUI.wsSendClient(clientId, reply);
 }
 
 /**
@@ -432,10 +373,8 @@ void webUIupdates() {
   // perform GitHub update
   processGitHubUpdate();
 
-  // update webUI Logger
-  if (webLogRefreshActive()) {
-    webReadLogBufferCyclic();
-  }
+  // A tiny notification; only a visible logger requests the missing entries.
+  if (!ota.isActive()) webUI.wsNotifyLogChanged(logRevision(), config.log.order);
 
   // ON-BROWSER-REFRESH: refresh ALL elements - do this step by step not to stress the connection
   if (refreshTimer1.cycleTrigger(WEBUI_FAST_REFRESH_TIME_MS) && refreshRequest && !ota.isActive()) {

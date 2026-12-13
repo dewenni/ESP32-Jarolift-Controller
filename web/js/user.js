@@ -132,7 +132,6 @@ document.addEventListener("DOMContentLoaded", function () {
   initWiFiSsidDialog();
   loadSimulatedData();
   setupBitmaskDialog();
-  autoRefreshLog();
 });
 
 // open bitmask help dialog
@@ -299,15 +298,4 @@ function toggleTimeInputs(selectElement) {
     timeInput.style.display = "none";
     offsetInput.style.display = "block";
   }
-}
-
-function autoRefreshLog() {
-  // refresh log when tab10 is clicked
-  document.querySelectorAll('a[data-tab="tab10"]').forEach(function (el) {
-    el.addEventListener("click", function (e) {
-      e.preventDefault();
-      console.log("refresh log");
-      sendData("refresh_log", "");
-    });
-  });
 }

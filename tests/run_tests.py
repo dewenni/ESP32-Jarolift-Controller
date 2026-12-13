@@ -17,6 +17,7 @@ def main():
     scripts = [
         (sys.executable, "test_shutter_position.py"),
         (sys.executable, "test_timer_limits.py"),
+        (sys.executable, "test_logger_buffer.py"),
         (sys.executable, "test_mqtt_position.py"),
         (sys.executable, "test_remote_mapping.py"),
         (sys.executable, "test_rx_glitch.py"),

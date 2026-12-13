@@ -27,6 +27,7 @@ static bool onLoadRequest = false;
 
 // AsyncTCP produces commands; loop consumes complete copies under one lock.
 struct WebCallbackMessage {
+  uint32_t clientId;
   char elementID[32];
   char value[256];
 };
@@ -35,13 +36,14 @@ static WebCallbackMessage webCallbackQueue[WEB_CALLBACK_QUEUE_LEN];
 static uint8_t webCallbackHead = 0, webCallbackTail = 0;
 static portMUX_TYPE webCallbackMux = portMUX_INITIALIZER_UNLOCKED;
 
-static bool queueWebCommand(const char *elementID, const char *elementValue) {
+static bool queueWebCommand(uint32_t clientId, const char *elementID, const char *elementValue) {
   if (!elementID || !elementValue || strlen(elementID) >= sizeof(webCallbackQueue[0].elementID) ||
       strlen(elementValue) >= sizeof(webCallbackQueue[0].value)) return false;
   portENTER_CRITICAL(&webCallbackMux);
   uint8_t next = (webCallbackHead + 1) % WEB_CALLBACK_QUEUE_LEN;
   bool available = next != webCallbackTail;
   if (available) {
+    webCallbackQueue[webCallbackHead].clientId = clientId;
     snprintf(webCallbackQueue[webCallbackHead].elementID, sizeof(webCallbackQueue[0].elementID), "%s", elementID);
     snprintf(webCallbackQueue[webCallbackHead].value, sizeof(webCallbackQueue[0].value), "%s", elementValue);
     webCallbackHead = next;
@@ -166,8 +168,8 @@ void webUISetup() {
   // callback for reload
   webUI.setCallbackReload([]() { onLoadRequest = true; });
 
-  webUI.setCallbackWebElement([](const char *elementID, const char *elementValue) {
-    if (!queueWebCommand(elementID, elementValue))
+  webUI.setCallbackWebElementClient([](uint32_t clientId, const char *elementID, const char *elementValue) {
+    if (!queueWebCommand(clientId, elementID, elementValue))
       ESP_LOGE(TAG, "web callback queue full or invalid input - command dropped");
   });
 
@@ -198,8 +200,11 @@ void webUICyclic() {
 
   // Bound work per iteration so other services still run during command bursts.
   WebCallbackMessage msg;
-  for (uint8_t i = 0; i < WEB_CALLBACK_QUEUE_LEN && !ota.isActive() && dequeueWebCallback(msg); ++i)
-    webCallback(msg.elementID, msg.value);
+  for (uint8_t i = 0; i < WEB_CALLBACK_QUEUE_LEN && !ota.isActive() && dequeueWebCallback(msg); ++i) {
+    // Logger reads must not log themselves at DEBUG and start another refresh.
+    if (strcmp(msg.elementID, "logger_read") == 0) webReadLogBatch(msg.clientId, msg.value);
+    else webCallback(msg.elementID, msg.value);
+  }
 
   checkWebOtaTimeout();
 

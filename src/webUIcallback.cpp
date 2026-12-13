@@ -578,18 +578,11 @@ void webCallback(const char *elementId, const char *value) {
     config.log.level = strtoul(value, NULL, 10);
     setLogLevel(config.log.level);
     clearLogBuffer();
-    webUI.wsUpdateWebLog("", "clr_log"); // clear log
   }
   if (strcmp(elementId, "cfg_logger_order") == 0) {
     config.log.order = strtoul(value, NULL, 10);
-    webUI.wsUpdateWebLog("", "clr_log"); // clear log
-    webReadLogBuffer();
   }
   if (strcmp(elementId, "p10_log_clr_btn") == 0) {
     clearLogBuffer();
-    webUI.wsUpdateWebLog("", "clr_log"); // clear log
-  }
-  if (strcmp(elementId, "refresh_log") == 0 || strcmp(elementId, "p10_log_refresh_btn") == 0) {
-    webReadLogBuffer();
   }
 }

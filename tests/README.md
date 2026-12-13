@@ -11,7 +11,7 @@ They do not flash an ESP, contact an MQTT broker or move a shutter.
 - Python 3.9 or newer.
 - Node.js 18 or newer for the WebUI scripts and the base serial input check in
   `test_serial_migration.py`. These checks use only built-in modules.
-- A C++17 compiler available as `c++`. The RF tests additionally require
+- A C++17 compiler available as `c++`. The RF and logger buffer tests additionally require
   AddressSanitizer and UndefinedBehaviorSanitizer support, as provided by Clang
   or a suitably configured GCC installation.
 - `test_timer_limits.py` needs only Python and `c++`; it compiles the actual
@@ -39,6 +39,7 @@ Individual scripts can also be run with `python3 tests/test_….py` or
 
 | Test | Purpose |
 | --- | --- |
+| `test_logger_buffer.py` | Actual logger writer/reader: all 200 retained entries, bounded chronological batches, independent browser cursors, overwrite recovery, clear, empty/long messages and 32-bit revision wrap. |
 | `test_position_model.cpp` | Direction-specific timing curves, slat times, reference direction, direct travel between known positions, reserve, reversal pause, STOP timing, endpoints and timer rollover. |
 | `test_shutter_position.py` | Actual position controller with a blocking 340 ms radio simulation: 200 ms collection, grouped reference/endpoint starts, 16 active and 16 waiting targets/replacement, overlapping direct runs, grouped STOPs including the exact 1000/1001 ms boundary and opposite directions, timing within 1 s under simulated load, STOP priority, six short direct runs without an artificial four-channel stall, replanning after a short newcomer, short moves, same-channel follow-ups, queue revalidation, unknown-start rejection, no-op, manual/remote cancellation, calibration ownership/timeout/apply, send failures, OTA and timer rollover. |
 | `test_timer_limits.py` | Actual timer implementation with simulated sunrise/sunset minutes: positive/negative offsets, complete-minute minimum/maximum clamps, same-hour ranges, exact boundaries, rejection of the old incorrectly clamped trigger times, and unchanged fixed-time behavior. |
@@ -66,7 +67,8 @@ minimal headers representing the hardware and transport interfaces.
 
 ## Limits and maintenance
 
-Passing these checks is not a complete system or hardware test. The UI harness
+Passing these checks is not a complete system or hardware test. The logger buffer tests
+do not exercise ESP task scheduling or real WebSocket queues. The UI harness
 checks logic, not browser rendering, real WebSocket behavior or accessibility.
 The RF checks do not measure RF range, ESP interrupt latency or CC1101 registers
 on hardware. The configuration checks simulate filesystem operations and cannot
