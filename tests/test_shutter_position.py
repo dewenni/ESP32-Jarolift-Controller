@@ -8,7 +8,7 @@ HEADERS = {
     'Arduino.h': '#pragma once\n#include <cstdint>\n#include <cstring>\nuint32_t millis();\n',
     'EspSysUtil.h': '#pragma once\nnamespace EspSysUtil { struct OTA { static OTA &getInstance(); bool active=false; bool isActive() {return active;} }; }\n',
     'config.h': '#pragma once\n#include <positionModel.h>\nstruct Config {struct {bool enable=false; bool reference=true; PositionCalibration calibration[16];} position; struct {bool ch_enable[16]={};} jaro;};\nextern Config config; extern bool setupMode;\n',
-    'jarolift.h': '#pragma once\n#include <cstdint>\nenum JaroCmdType {CMD_UP,CMD_DOWN,CMD_STOP,CMD_SHADE};\nvoid mqttSendPosition(uint8_t,int8_t); bool jaroPositionSend(uint8_t,JaroCmdType); bool jaroPositionGroupSend(uint16_t,JaroCmdType); uint32_t jaroPositionSentAt(); bool jaroCommandsPending();\n',
+    'jarolift.h': '#pragma once\n#include <cstdint>\nenum JaroCmdType {CMD_UP,CMD_DOWN,CMD_STOP,CMD_SHADE};\nenum class ShutterMotion : uint8_t { Still, Opening, Closing };\nvoid mqttSendPosition(uint8_t,int8_t,ShutterMotion); bool jaroPositionSend(uint8_t,JaroCmdType); bool jaroPositionGroupSend(uint16_t,JaroCmdType); uint32_t jaroPositionSentAt(); bool jaroCommandsPending();\n',
     'webUI.h': '#pragma once\n#include <ArduinoJson.h>\n#include <string>\nstruct Web {std::string data; void wsUpdateWebJSON(JsonDocument &doc) {data.clear();serializeJson(doc,data);}};extern Web webUI;\n',
 }
 MAIN = r'''
@@ -19,14 +19,26 @@ MAIN = r'''
 #include <webUI.h>
 #include <shutterPosition.h>
 #include <cassert>
+#include <utility>
 #include <vector>
 #include <cstdio>
 uint32_t clockMs=1000, lastTx=0; bool radioOK=true, queued=false;
 Config config; bool setupMode=false; Web webUI;
 struct Tx {uint16_t mask;JaroCmdType cmd;uint32_t start,first;bool group;};
 std::vector<Tx> sent;
-std::vector<int> mqttPositions;
-void mqttSendPosition(uint8_t,int8_t p){mqttPositions.push_back(p);}
+using Report = std::pair<int, ShutterMotion>;
+std::vector<std::pair<uint8_t, Report>> mqttPositions;
+void mqttSendPosition(uint8_t ch, int8_t position, ShutterMotion motion) {
+ mqttPositions.push_back({ch, {position, motion}});
+}
+std::vector<Report> reports(uint8_t channel, size_t from) {
+ std::vector<Report> result;
+ for (; from < mqttPositions.size(); ++from) {
+   const auto &entry = mqttPositions[from];
+   if (entry.first == channel) result.push_back(entry.second);
+ }
+ return result;
+}
 uint32_t millis(){return clockMs;}
 EspSysUtil::OTA &EspSysUtil::OTA::getInstance(){static OTA ota;return ota;}
 bool transmit(uint16_t mask,JaroCmdType cmd,bool group){
@@ -50,10 +62,10 @@ int main(){
  for(uint8_t ch=0;ch<16;++ch){config.jaro.ch_enable[ch]=true;config.position.calibration[ch]=calibration;}
  // Received commands share estimates offline; repeated frames do not postpone endpoints.
  shutterPositionRemote(1,CMD_UP);clockMs+=1000;shutterPositionRemote(1,CMD_UP);
- clockMs=1000+calibration.referenceTime(true);shutterPositionCyclic();assert(state()["channels"][0][1]==100 && mqttPositions.back()==100);
+ clockMs=1000+calibration.referenceTime(true);shutterPositionCyclic();assert(state()["channels"][0][1]==100 && mqttPositions.back().second.first==100);
  shutterPositionRemote(1,CMD_STOP);runFor(40000);assert(state()["channels"][0][1]==-1);
  shutterPositionCommand(3,CMD_DOWN);runFor(32000);assert(state()["channels"][0][1]==0 && state()["channels"][1][1]==0);
- shutterPositionPublish();assert(mqttPositions.back()==-1);
+ shutterPositionPublish();assert(mqttPositions.back().second.first==-1);
  auto n=sent.size();
  for(const char *bad : {"", "offline", "-1", "+25", "25.5", " 25", "25x", "101", "9999999999"}) assert(!shutterPositionTarget(0,bad));
  assert(!shutterPositionTarget(16,"25"));assert(sent.size()==n);
@@ -213,6 +225,36 @@ int main(){
  clockMs=UINT32_MAX-500;config.position.reference=false;shutterPositionCommand(3,CMD_DOWN);runFor(32000);
  clockMs=UINT32_MAX-500;assert(shutterPositionTarget(0,"25"));assert(shutterPositionTarget(1,"25"));runFor(15000);
  assert(!shutterPositionBusy() && state()["channels"][0][1]==25 && state()["channels"][1][1]==25);
+ using Motion = ShutterMotion;
+ const uint16_t channel5 = 1u << 5;
+ size_t from = mqttPositions.size();
+ shutterPositionCommand(channel5, CMD_UP);
+ assert(state()["channels"][5][1] == -1);
+ assert((reports(5, from) == std::vector<Report>{{-1, Motion::Opening}}));
+ from = mqttPositions.size();
+ shutterPositionPublish();
+ assert((reports(5, from) == std::vector<Report>{{-1, Motion::Opening}}));
+ from = mqttPositions.size();
+ shutterPositionRemote(channel5, CMD_STOP);
+ assert((reports(5, from) == std::vector<Report>{{-1, Motion::Still}}));
+ config.position.reference = true;
+ from = mqttPositions.size();
+ assert(shutterPositionTarget(5, "25") && shutterPositionTarget(6, "75"));
+ runFor(900);
+ assert(state()["channels"][5][1] == -1 && state()["channels"][6][1] == -1);
+ assert((reports(5, from) == std::vector<Report>{{-1, Motion::Closing}}));
+ assert((reports(6, from) == std::vector<Report>{{-1, Motion::Opening}}));
+ runFor(45000);
+ assert((reports(5, from) == std::vector<Report>{{-1, Motion::Closing}, {0, Motion::Still},
+                                                {-1, Motion::Opening}, {25, Motion::Still}}));
+ assert((reports(6, from) == std::vector<Report>{{-1, Motion::Opening}, {100, Motion::Still},
+                                                {-1, Motion::Closing}, {75, Motion::Still}}));
+ from = mqttPositions.size();
+ assert(shutterPositionTarget(5, "50"));
+ radioOK = false;
+ runFor(700);
+ radioOK = true;
+ assert((reports(5, from) == std::vector<Report>{{-1, Motion::Still}}));
  puts("PASS: parallel controller with blocking radio: grouped references/endpoints/STOPs, 16 moves/queued targets, 1 s timing, priority, short moves, wrap, cancellation, calibration and failures");
 }
 

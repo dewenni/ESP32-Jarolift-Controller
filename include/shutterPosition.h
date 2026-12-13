@@ -5,7 +5,7 @@ void shutterPositionCyclic();
 void shutterPositionWebCommand(const char *payload);
 void shutterPositionManual(uint16_t mask, bool stopMotor = true);
 void shutterPositionRemote(uint16_t mask, JaroCmdType command = CMD_STOP);
-void shutterPositionCommand(uint16_t mask, JaroCmdType command);
+void shutterPositionCommand(uint16_t mask, JaroCmdType command, bool fromRemote = false);
 void shutterPositionPublish();
 void shutterPositionInvalidate(uint8_t channel);
 bool shutterPositionBusy();

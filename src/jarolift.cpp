@@ -21,20 +21,25 @@ JaroliftController jarolift;
 
 /**
  * *******************************************************************
- * @brief   send expected position via mqtt
- * @param   channel, position
+ * @brief   send estimated position or motion via MQTT
+ * @param   channel, position, motion
  * @return  none
  * *******************************************************************/
-void mqttSendPosition(uint8_t channel, int8_t position) {
+void mqttSendPosition(uint8_t channel, int8_t position, ShutterMotion motion) {
   char topic[64];
   char pos[16];
 
   if(channel>=16 || position>100)return;
   if (mqttIsConnected()) {
-    if(position<0) snprintf(pos,sizeof(pos),"None");
-    else itoa(position, pos, 10);
+    const char *payload = "None";
+    if (position >= 0) {
+      itoa(position, pos, 10);
+      payload = pos;
+    }
+    else if (motion == ShutterMotion::Opening) payload = "opening";
+    else if (motion == ShutterMotion::Closing) payload = "closing";
     snprintf(topic, sizeof(topic), "%s%d", addTopic("/status/shutter/"), channel + 1);
-    mqttPublish(topic, pos, true);
+    mqttPublish(topic, payload, true);
   }
 }
 
@@ -190,7 +195,7 @@ void processJaroCommands() {
         (cmd.cmdType == JaroCommand::SERVICE && cmd.service.channel >= 16)) {jaroCmdQueue.pop(); return;}
     uint16_t mask = cmd.cmdType == JaroCommand::GROUP ? cmd.group.group_mask : uint16_t(1) <<
         (cmd.cmdType == JaroCommand::SERVICE ? cmd.service.channel : cmd.single.channel);
-    shutterPositionManual(mask);
+    if (shutterPositionBusy()) shutterPositionManual(mask);
     if (cmd.cmdType == JaroCommand::SERVICE) shutterPositionInvalidate(cmd.service.channel);
 
     if (cmd.cmdType == JaroCommand::SINGLE) {
@@ -216,7 +221,7 @@ void processJaroCommands() {
         ESP_LOGI(TAG, "execute cmd: SHADE - channel: %i", cmd.single.channel + 1);
         break;
       }
-      if(jarolift.lastTxOK()) shutterPositionCommand(mask,cmd.single.type);
+      shutterPositionCommand(mask, jarolift.lastTxOK() ? cmd.single.type : CMD_STOP);
     } else if (cmd.cmdType == JaroCommand::GROUP) {
       switch (cmd.group.type) {
       case CMD_GRP_UP:
@@ -239,7 +244,7 @@ void processJaroCommands() {
       if(jarolift.lastTxOK()) {
         const JaroCmdType type=cmd.group.type==CMD_GRP_UP?CMD_UP:cmd.group.type==CMD_GRP_DOWN?CMD_DOWN:cmd.group.type==CMD_GRP_STOP?CMD_STOP:CMD_SHADE;
         shutterPositionCommand(mask,type);
-      }
+      } else shutterPositionCommand(mask, CMD_STOP);
     } else if (cmd.cmdType == JaroCommand::SERVICE) {
       switch (cmd.service.type) {
       case CMD_LEARN:

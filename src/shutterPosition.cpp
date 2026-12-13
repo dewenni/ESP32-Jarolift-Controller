@@ -25,6 +25,7 @@ Target popTarget(uint8_t index) {
   return next;
 }
 int8_t positions[16] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
+ShutterMotion motion[16] = {};
 // Passive endpoint estimates for manual/group/received remote commands (no motor sends).
 struct Travel { uint32_t since=0, duration=0; uint8_t target=0; } travel[16];
 struct CalibrationSession {
@@ -34,9 +35,15 @@ struct CalibrationSession {
 } cal;
 uint32_t lastUpdate = 0;
 bool dirty = true;
-void setPosition(uint8_t ch, int8_t value) {
-  if(positions[ch]==value)return;
-  positions[ch]=value; mqttSendPosition(ch,value); dirty=true;
+void setPosition(uint8_t ch, int8_t value, ShutterMotion direction = ShutterMotion::Still) {
+  if (positions[ch] == value && motion[ch] == direction) return;
+  positions[ch] = value;
+  motion[ch] = direction;
+  mqttSendPosition(ch, value, direction);
+  dirty = true;
+}
+void setMoving(uint8_t ch, bool up) {
+  setPosition(ch, -1, up ? ShutterMotion::Opening : ShutterMotion::Closing);
 }
 
 bool previousEnable = false, previousReference = true;
@@ -141,9 +148,11 @@ void startPending() {
       const int8_t current=positions[ch];
       if (current<0) {popTarget(i);notice="position_unknown";dirty=true;continue;}
       if (current==goal) {popTarget(i);dirty=true;continue;}
-      popTarget(i);travel[ch].duration=0;setPosition(ch,-1);
-      if (!send(ch,goal>current)) {failure("send_failed");return;}
+      popTarget(i);travel[ch].duration=0;
+      const bool up = goal > current;
+      if (!send(ch, up)) {setPosition(ch,-1);failure("send_failed");return;}
       moves[ch].beginDirect(ch,goal,current,config.position.calibration[ch],jaroPositionSentAt());
+      setMoving(ch, up);
     } else {
       // Reference starts and endpoints share one telegram per direction.
       const bool up=goal>=50;
@@ -154,21 +163,23 @@ void startPending() {
             (config.position.reference || t.goal==0 || t.goal==100) && (t.goal>=50)==up)
           mask |= uint16_t(1)<<t.channel;
       }
-      for (uint8_t channel=0; channel<16; ++channel) if (mask & (uint16_t(1)<<channel)) {
-        travel[channel].duration=0;setPosition(channel,-1);
+      if (!jaroPositionGroupSend(mask,up?CMD_UP:CMD_DOWN)) {
+        shutterPositionCommand(mask, CMD_STOP);
+        failure("send_failed");
+        return;
       }
-      if (!jaroPositionGroupSend(mask,up?CMD_UP:CMD_DOWN)) {failure("send_failed");return;}
       const uint32_t sentAt=jaroPositionSentAt();
       for (uint8_t j=0; j<targetCount;) {
         const auto t=targets[j];
         if (!(mask & (uint16_t(1)<<t.channel))) {++j;continue;}
-        popTarget(j);travel[t.channel].duration=0;setPosition(t.channel,-1);
+        popTarget(j);travel[t.channel].duration=0;
         if (t.goal==0 || t.goal==100) {
           // The motor handles the endpoint; do not keep an automatic STOP owner.
           auto &estimate=travel[t.channel];
           estimate.since=sentAt;estimate.target=t.goal;
           estimate.duration=config.position.calibration[t.channel].referenceTime(up);
         } else moves[t.channel].begin(t.channel,t.goal,config.position.calibration[t.channel],sentAt);
+        setMoving(t.channel, up);
       }
     }
     notice="";dirty=true;return;
@@ -221,30 +232,35 @@ void shutterPositionRemote(uint16_t mask, JaroCmdType command) {
   // A received command has already changed the motor state. Do not override it.
   if (mask) clearTargets(); // Do not resume queued automation after remote operation.
   for (auto &move : moves) if (move.active() && (mask & (uint16_t(1)<<move.channel))) {
-    move.cancel(); setPosition(move.channel,-1);
+    move.cancel();
   }
   if (cal.phase && (mask & (uint16_t(1)<<cal.channel))) {
-    setPosition(cal.channel,-1);cal.phase=0;
+    cal.phase=0;
   }
-  shutterPositionCommand(mask,command);
+  shutterPositionCommand(mask, command, true);
   dirty=true;
 }
 void shutterPositionPublish() {
-  for(uint8_t ch=0;ch<16;++ch) if(config.jaro.ch_enable[ch]) mqttSendPosition(ch,positions[ch]);
+  for(uint8_t ch=0;ch<16;++ch) if(config.jaro.ch_enable[ch]) mqttSendPosition(ch,positions[ch],motion[ch]);
 }
-void shutterPositionCommand(uint16_t mask, JaroCmdType command) {
+void shutterPositionCommand(uint16_t mask, JaroCmdType command, bool fromRemote) {
+  if (!fromRemote && *notice) {
+    notice = "";
+    dirty = true;
+  }
   for(uint8_t ch=0;ch<16;++ch) if(mask & (uint16_t(1)<<ch)) {
     auto &t=travel[ch];
     const bool endpoint=command==CMD_UP || command==CMD_DOWN;
     const uint8_t target=command==CMD_UP?100:0;
     // Repeated RF frames of one held button must not keep postponing the endpoint.
-    if(endpoint && t.duration && t.target==target)continue;
+    if(fromRemote && endpoint && t.duration && t.target==target)continue;
     t.duration=0;
     if(!endpoint) {setPosition(ch,-1);continue;}
     const auto &calibration=config.position.calibration[ch];
     if(calibration.valid()) {
-      setPosition(ch,-1);t.since=millis();t.target=target;
+      t.since=millis();t.target=target;
       t.duration=calibration.referenceTime(command==CMD_UP);
+      setMoving(ch, command == CMD_UP);
     } else {
       // Without measured travel times retain the legacy expected-endpoint indication.
       setPosition(ch,target);
@@ -275,13 +291,17 @@ void shutterPositionWebCommand(const char *payload) {
     requestTarget(ch,req["v"].as<uint8_t>());
   } else if (!strcmp(action,"begin")) {
     if(shutterPositionBusy() || jaroCommandsPending() || token==0){notice="busy";dirty=true;return;}
-    travel[ch].duration=0;cal=CalibrationSession{};cal.channel=ch;cal.phase=1;cal.token=token;cal.lease=millis();notice="";dirty=true;
+    if (travel[ch].duration) {
+      travel[ch].duration = 0;
+      setPosition(ch, -1);
+    }
+    cal=CalibrationSession{};cal.channel=ch;cal.phase=1;cal.token=token;cal.lease=millis();notice="";dirty=true;
   } else if (cal.phase && token==cal.token && ch==cal.channel) {
     cal.lease=millis();
     if (!strcmp(action,"start") && (cal.phase==1 || cal.phase==3)) {
       const bool up=cal.phase==1;
       if(!send(ch,up)){failure("send_failed");return;}
-      cal.phase=up?2:4;cal.mark=0;cal.since=jaroPositionSentAt();setPosition(ch,-1);
+      cal.phase=up?2:4;cal.mark=0;cal.since=jaroPositionSentAt();setMoving(ch,up);
     } else if(!strcmp(action,"mark") && (cal.phase==2 || cal.phase==4)) {
       uint32_t elapsed=millis()-cal.since;
       uint32_t *times=cal.phase==2?cal.values.up:cal.values.down;
@@ -312,6 +332,8 @@ void shutterPositionCyclic() {
   for (auto &move : moves) if (move.active() && move.phase!=PositionMove::Target) {
     const auto previous=move.phase;
     if (move.next(millis())==PositionMove::Complete) setPosition(move.channel,move.target);
+    if (previous == PositionMove::Reference && move.phase == PositionMove::Settle)
+      setPosition(move.channel, move.referenceUp() ? 100 : 0);
     if (move.phase!=previous) dirty=true;
   }
   for(uint8_t ch=0;ch<16;++ch) {
@@ -329,7 +351,10 @@ void shutterPositionCyclic() {
   } else if (!cal.phase && !jaroCommandsPending() && canStart(group,dispatchAt)) {
     bool started=false;
     for (auto &move : moves) if (move.phase==PositionMove::Settle && millis()-move.since>=600) {
-      if (send(move.channel,move.targetUp())) move.targetStarted(config.position.calibration[move.channel],jaroPositionSentAt());
+      if (send(move.channel,move.targetUp())) {
+        move.targetStarted(config.position.calibration[move.channel],jaroPositionSentAt());
+        setMoving(move.channel, move.targetUp());
+      }
       else failure("send_failed");
       dirty=true;started=true;break;
     }
