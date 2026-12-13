@@ -10,7 +10,6 @@
 namespace {
 PositionMove moves[16];
 constexpr uint32_t COLLECT_MS = 200;
-constexpr uint32_t STOP_WINDOW_MS = 1000;
 // Two ~101 ms telegrams, pauses, NVS and its 100 ms delay, plus margin.
 constexpr uint32_t SEND_BUDGET_MS = 450;
 uint32_t collectedAt = 0;
@@ -87,12 +86,10 @@ void status() {
 }
 void cancel(bool stopMotor) {
   clearTargets();
-  uint16_t mask = 0;
   for (auto &move : moves) if (move.active()) {
-    mask |= uint16_t(1) << move.channel;
+    if (stopMotor) jaroPositionSend(move.channel, CMD_STOP);
     setPosition(move.channel,-1); move.cancel();
   }
-  if (stopMotor && mask) jaroPositionGroupSend(mask,CMD_STOP);
   if (cal.phase) {
     const uint8_t ch=cal.channel; const bool moving=cal.phase==2 || cal.phase==4;
     cal.phase=0; setPosition(ch,-1);
@@ -106,82 +103,60 @@ bool available(uint8_t ch) {
          !EspSysUtil::OTA::getInstance().isActive();
 }
 // All deadlines are less than 2^31 ms away, including across millis() rollover.
-struct StopGroup { uint16_t mask = 0; uint32_t earliest = 0, at = 0; };
-StopGroup nextStop(uint32_t now) {
-  StopGroup group;
-  for (const auto &move : moves) if (move.phase == PositionMove::Target) {
-    const uint32_t at = move.stopSendAt();
-    if (!group.mask || int32_t(at-now) < int32_t(group.earliest-now)) {
-      group.mask = uint16_t(1) << move.channel; group.earliest = at;
-    }
+PositionMove *nextStop(uint32_t now) {
+  PositionMove *first = nullptr;
+  for (auto &move : moves) if (move.phase == PositionMove::Target) {
+    if (!first || int32_t(move.stopSendAt()-now) < int32_t(first->stopSendAt()-now))
+      first = &move;
   }
-  if (!group.mask) return group;
-  uint32_t span = 0;
+  return first;
+}
+bool canStartTarget(uint32_t duration, uint32_t now) {
+  // The first telegram's duration roughly cancels the STOP send lead time.
+  // Very short moves can only STOP after the blocking start command returns.
+  const uint32_t expectedStop = now + (duration > SEND_BUDGET_MS ? duration : SEND_BUDGET_MS);
   for (const auto &move : moves) if (move.phase == PositionMove::Target) {
-    const uint32_t offset = move.stopSendAt() - group.earliest;
-    if (offset <= STOP_WINDOW_MS) {
-      group.mask |= uint16_t(1) << move.channel;
-      if (offset > span) span = offset;
-    }
+    const int32_t gap = int32_t(move.stopSendAt() - expectedStop);
+    if (gap > -int32_t(SEND_BUDGET_MS) && gap < int32_t(SEND_BUDGET_MS)) return false;
   }
-  // Replanning cannot postpone the earliest member by more than half the window.
-  group.at = group.earliest + span/2;
-  return group;
+  return true;
 }
-bool canStart(const StopGroup &group, uint32_t now) {
-  // Reserve one complete send before the planned group STOP. Reserving another
-  // half-window before the earliest individual STOP needlessly stalls starts.
-  // Replan after every send; a new short move can then be stopped immediately.
-  return !group.mask || int32_t(group.at-now) > int32_t(SEND_BUDGET_MS);
-}
-void startPending() {
-  // One radio operation per cyclic call; STOP is reconsidered before the next send.
-  if (!targetCount || millis()-collectedAt < COLLECT_MS) return;
+void startPending(uint32_t now) {
+  // Reconsider STOPs after each radio operation.
+  if (!targetCount || now-collectedAt < COLLECT_MS) return;
   for (uint8_t i=0; i<targetCount;) {
     const auto next = targets[i];
-    if (moves[next.channel].active()) {++i;continue;}
-    if (!available(next.channel) || !shutterPositionReady(next.channel)) {
+    const uint8_t ch=next.channel, goal=next.goal;
+    if (moves[ch].active()) {++i;continue;}
+    if (!available(ch) || !shutterPositionReady(ch)) {
       popTarget(i); notice="unavailable"; dirty=true; continue;
     }
-    const uint8_t ch=next.channel, goal=next.goal;
-    if (!config.position.reference && goal>0 && goal<100) {
+    const auto &calibration = config.position.calibration[ch];
+    const bool endpoint = goal==0 || goal==100;
+    const bool direct = !config.position.reference && !endpoint;
+    PositionMove planned;
+    if (direct) {
       const int8_t current=positions[ch];
       if (current<0) {popTarget(i);notice="position_unknown";dirty=true;continue;}
       if (current==goal) {popTarget(i);dirty=true;continue;}
-      popTarget(i);travel[ch].duration=0;
-      const bool up = goal > current;
-      if (!send(ch, up)) {setPosition(ch,-1);failure("send_failed");return;}
-      moves[ch].beginDirect(ch,goal,current,config.position.calibration[ch],jaroPositionSentAt());
-      setMoving(ch, up);
-    } else {
-      // Reference starts and endpoints share one telegram per direction.
-      const bool up=goal>=50;
-      uint16_t mask=0;
-      for (uint8_t j=i; j<targetCount; ++j) {
-        const auto &t=targets[j];
-        if (!moves[t.channel].active() && available(t.channel) && shutterPositionReady(t.channel) &&
-            (config.position.reference || t.goal==0 || t.goal==100) && (t.goal>=50)==up)
-          mask |= uint16_t(1)<<t.channel;
-      }
-      if (!jaroPositionGroupSend(mask,up?CMD_UP:CMD_DOWN)) {
-        shutterPositionCommand(mask, CMD_STOP);
-        failure("send_failed");
-        return;
-      }
-      const uint32_t sentAt=jaroPositionSentAt();
-      for (uint8_t j=0; j<targetCount;) {
-        const auto t=targets[j];
-        if (!(mask & (uint16_t(1)<<t.channel))) {++j;continue;}
-        popTarget(j);travel[t.channel].duration=0;
-        if (t.goal==0 || t.goal==100) {
-          // The motor handles the endpoint; do not keep an automatic STOP owner.
-          auto &estimate=travel[t.channel];
-          estimate.since=sentAt;estimate.target=t.goal;
-          estimate.duration=config.position.calibration[t.channel].referenceTime(up);
-        } else moves[t.channel].begin(t.channel,t.goal,config.position.calibration[t.channel],sentAt);
-        setMoving(t.channel, up);
-      }
+      planned.beginDirect(ch,goal,current,calibration,now);
+      if (!canStartTarget(planned.duration, now)) {++i;continue;}
+    } else if (!endpoint) {
+      planned.begin(ch,goal,calibration,now);
     }
+    const bool up = direct ? planned.targetUp() : goal>=50;
+    popTarget(i);
+    travel[ch].duration=0;
+    if (!send(ch, up)) {setPosition(ch,-1);failure("send_failed");return;}
+    const uint32_t sentAt=jaroPositionSentAt();
+    if (endpoint) {
+      // The motor handles the endpoint; no automatic STOP is needed.
+      travel[ch]={sentAt,calibration.referenceTime(up),goal};
+    } else {
+      planned.since=sentAt;
+      moves[ch]=planned;
+    }
+    setMoving(ch, up);
     notice="";dirty=true;return;
   }
 }
@@ -341,24 +316,26 @@ void shutterPositionCyclic() {
     if(t.duration && millis()-t.since>=t.duration) {t.duration=0;setPosition(ch,t.target);}
   }
   const uint32_t dispatchAt=millis();
-  const auto group=nextStop(dispatchAt);
-  if (group.mask && int32_t(dispatchAt-group.at)>=0) {
-    if (!jaroPositionGroupSend(group.mask,CMD_STOP)) failure("send_failed");
-    else for (auto &move : moves) if (move.active() && (group.mask & (uint16_t(1)<<move.channel))) {
-      setPosition(move.channel,move.target);move.cancel();
-    }
+  auto *stop=nextStop(dispatchAt);
+  const int32_t untilStop = stop ? int32_t(stop->stopSendAt()-dispatchAt) : 0;
+  if (stop && untilStop<=0) {
+    if (jaroPositionSend(stop->channel,CMD_STOP)) {
+      setPosition(stop->channel,stop->target);stop->cancel();
+    } else failure("send_failed");
     dirty=true;
-  } else if (!cal.phase && !jaroCommandsPending() && canStart(group,dispatchAt)) {
+  } else if (!cal.phase && !jaroCommandsPending() && (!stop || untilStop>int32_t(SEND_BUDGET_MS))) {
     bool started=false;
-    for (auto &move : moves) if (move.phase==PositionMove::Settle && millis()-move.since>=600) {
+    for (auto &move : moves) if (move.phase==PositionMove::Settle && dispatchAt-move.since>=600) {
+      const auto &calibration = config.position.calibration[move.channel];
+      if (!canStartTarget(calibration.timeTo(move.target,move.targetUp()),dispatchAt)) continue;
       if (send(move.channel,move.targetUp())) {
-        move.targetStarted(config.position.calibration[move.channel],jaroPositionSentAt());
+        move.targetStarted(calibration,jaroPositionSentAt());
         setMoving(move.channel, move.targetUp());
       }
       else failure("send_failed");
       dirty=true;started=true;break;
     }
-    if (!started) startPending();
+    if (!started) startPending(dispatchAt);
   }
   // All timing stays on the ESP. Browsers only receive a small snapshot once per second.
   if (!EspSysUtil::OTA::getInstance().isActive() && (dirty || (shutterPositionBusy() && millis()-lastUpdate>=1000))) status();
