@@ -614,7 +614,7 @@ payload:    {0b0000000000010101, 0x15, 21}
 
 Der Controller sendet auch einen Status, **basierend auf den empfangenen Kommandos.**  
 
-Diese Werte sind Schätzungen ohne Rückmeldung des Motors: **0 geschlossen, 100 geöffnet**, Zwischenwerte entsprechend der Zielanfahrt. Bei kalibrierten Kanälen wird nach AUF/AB erst nach vollständiger Fahrzeit plus Reserve eine Endlage angenommen; ohne Kalibrierung wird wie bisher sofort die erwartete Endlage gemeldet. Während ein kalibrierter Rollladen in bekannter Richtung fährt, lautet der Status `opening` oder `closing`. STOP und SCHATTEN setzen den Status auf `None` (unbekannt). Empfangene zugeordnete Originalfernbedienungsbefehle werden auch ohne MQTT berücksichtigt. Nicht empfangene Signale bleiben unerkannt. Nach MQTT-Reconnect wird der aktuelle Stand erneut veröffentlicht. Die Befehlskennungen (0 = UP, 1 = DOWN) bleiben unverändert und sind keine Prozentwerte.
+Diese Werte sind Schätzungen ohne Rückmeldung des Motors: **0 geschlossen, 100 geöffnet**, Zwischenwerte entsprechend der Zielanfahrt. Bei kalibrierten Kanälen wird nach AUF/AB erst nach vollständiger Fahrzeit plus Reserve eine Endlage angenommen; ohne Kalibrierung wird wie bisher sofort die erwartete Endlage gemeldet. Bei bekannter Fahrtrichtung veröffentlichen kalibrierte manuelle AUF-/AB-Fahrten, empfangene Befehle zugeordneter Originalfernbedienungen sowie gesteuerte Referenz-, Ziel- und Kalibrierfahrten während der Bewegung `opening` beziehungsweise `closing`. Die Werte zeigen nur die Richtung, keine gemessene Position. STOP, SCHATTEN, Sendefehler und ein Neustart bei unbekannter Position melden `None` (unbekannt). Nicht empfangene Signale bleiben unerkannt. Nach MQTT-Reconnect wird der aktuelle Stand erneut veröffentlicht. Die Befehlskennungen (0 = UP, 1 = DOWN) bleiben unverändert und sind keine Prozentwerte.
 
 ```text
 
@@ -626,6 +626,10 @@ Status:     Rolladen GESCHLOSSEN
 topic:      ../status/shutter/1 ... status/shutter/16
 payload:    {0}
 
+Status:     Rolladen öffnet / schließt
+topic:      ../status/shutter/1 ... status/shutter/16
+payload:    {opening} / {closing}
+
 Status:     Rolladen SCHATTEN
 topic:      ../status/shutter/1 ... status/shutter/16
 payload:    {None}
@@ -636,7 +640,7 @@ payload:    {None}
 
 ### Prozentziele / Home Assistant
 
-Bei global aktivierter Positionssteuerung und gültiger Kanalkalibrierung akzeptiert `../cmd/position/1` bis `/16` Ganzzahlen von 0 (geschlossen) bis 100 (geöffnet), ohne Retain. Die Fahrt nutzt dieselbe Einstellung zur Referenzfahrt wie im WebUI. Discovery ergänzt die Prozentsteuerung automatisch für diese Kanäle und entfernt sie beim Deaktivieren oder bei ungültiger Kalibrierung. AUF/AB/STOP bleiben verfügbar; Gruppen-Prozentfahrten sind nicht enthalten.
+Bei global aktivierter Positionssteuerung und gültiger Kanalkalibrierung akzeptiert `../cmd/position/1` bis `/16` Ganzzahlen von 0 (geschlossen) bis 100 (geöffnet), ohne Retain. Die Fahrt nutzt dieselbe Einstellung zur Referenzfahrt wie im WebUI. Discovery ergänzt die Prozentsteuerung automatisch für diese Kanäle und entfernt sie beim Deaktivieren oder bei ungültiger Kalibrierung. AUF/AB/STOP bleiben verfügbar; Gruppen-Prozentfahrten sind nicht enthalten. Das Home-Assistant-Positions-Template ignoriert nichtnumerische Statuswerte wie `opening`, `closing` und `None`; das Zustandstemplate übernimmt `opening` und `closing` zur Richtungsanzeige.
 
 ### Remotes (Fernbedienungen)
 

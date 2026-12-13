@@ -140,12 +140,13 @@ void mqttHaConfig(statType statType, const char *name, const char *deviceClass, 
       sprintf(cmdTopic, "%s/cmd/group/%i", statePrefix, devCfg.num1);
       doc["cmd_t"] = cmdTopic;
     } else if (statType == TYP_SHUTTER) {
-      doc["val_tpl"] = "{{ value if value in ['None','opening','closing'] else ('closed' if value | int == 0 else 'open') }}";
+      doc["val_tpl"] = "{{ value if value in ['None', 'opening', 'closing'] else ('closed' if value | int == 0 else 'open') }}";
       sprintf(cmdTopic, "%s/cmd/shutter/%i", statePrefix, devCfg.num1);
       doc["cmd_t"] = cmdTopic;
       if(shutterPositionReady(devCfg.num1-1)) {
         doc["optimistic"] = false;
         doc["pos_t"] = stateTopic;
+        // Motion and unknown states must not overwrite the last numeric position.
         doc["pos_tpl"] = "{{ value if value.isdigit() else '' }}";
         doc["pos_clsd"] = 0;
         doc["pos_open"] = 100;

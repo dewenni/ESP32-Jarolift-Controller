@@ -615,7 +615,7 @@ payload:    {0b0000000000010101, 0x15, 21}
 
 The controller will also send a status **based on the commands**.  
 
-The status is an estimate without motor feedback. Calibrated shutters assume a manual UP/DOWN endpoint only after the full travel time plus reserve; uncalibrated shutters report the expected endpoint immediately. Received commands from assigned original remotes update the same estimate even while MQTT is offline. Missed signals remain undetectable. While a calibrated shutter moves in a known direction, the status is `opening` or `closing`. STOP/SHADE invalidate the estimate; `None` means unknown. MQTT reconnect republishes the current estimate. Command codes (0 = UP, 1 = DOWN) are unchanged, not percentage targets.
+The status is an estimate without motor feedback. Calibrated shutters assume a manual UP/DOWN endpoint only after the full travel time plus reserve; uncalibrated shutters report the expected endpoint immediately. While a calibrated direction is known, the retained status uses `opening` or `closing` during manual UP/DOWN runs, received commands from assigned original remotes, and controller-managed reference, target and calibration runs. These are direction states, not measured position. STOP, SHADE, send errors and a restart with unknown position report `None`. MQTT reconnect republishes the current status. Command codes (0 = UP, 1 = DOWN) are unchanged, not percentage targets.
 
 ```text
 
@@ -627,6 +627,10 @@ Status:     Shutter CLOSED
 topic:      ../status/shutter/1 ... status/shutter/16
 payload:    {0}
 
+Status:     Shutter opening / closing
+topic:      ../status/shutter/1 ... status/shutter/16
+payload:    {opening} / {closing}
+
 Status:     Shutter SHADE
 topic:      ../status/shutter/1 ... status/shutter/16
 payload:    {None}
@@ -637,7 +641,7 @@ payload:    {None}
 
 ### Percentage targets / Home Assistant
 
-With positioning enabled globally and valid channel calibration, `../cmd/position/1` through `/16` accept integer opening targets from 0 (closed) to 100 (open), without retain. The same reference setting as the WebUI is used. Discovery automatically adds percentage control for eligible channels and removes it when disabled or uncalibrated. OPEN/CLOSE/STOP remain available; group percentage moves are not included.
+With positioning enabled globally and valid channel calibration, `../cmd/position/1` through `/16` accept integer opening targets from 0 (closed) to 100 (open), without retain. The same reference setting as the WebUI is used. Discovery automatically adds percentage control for eligible channels and removes it when disabled or uncalibrated. OPEN/CLOSE/STOP remain available; group percentage moves are not included. Home Assistant's position template ignores nonnumeric states such as `opening`, `closing` and `None`; its state template uses `opening` and `closing` to show the known direction.
 
 ### Remotes
 

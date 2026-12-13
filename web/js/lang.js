@@ -69,7 +69,7 @@ const user_translations = {
   help_shutter_payload: {"de": "UP / OPEN / 0 · DOWN / CLOSE / 1 · STOP / 2 · SHADE / 3", "en": "UP / OPEN / 0 · DOWN / CLOSE / 1 · STOP / 2 · SHADE / 3"},
   help_group_payload: {"de": "Dieselben Befehle für konfigurierte Gruppen.", "en": "The same commands for configured groups."},
   help_position_payload: {"de": "Ganzzahl 0–100, nur aktiviert und kalibriert.", "en": "Integer 0–100, only when enabled and calibrated."},
-  help_status_payload: {"de": "0 geschlossen · 100 geöffnet · Zwischenwerte · None unbekannt.", "en": "0 closed · 100 open · intermediate values · None unknown."},
+  help_status_payload: {"de": "0 geschlossen · 100 geöffnet · opening/closing = Fahrtrichtung · None unbekannt.", "en": "0 closed · 100 open · opening/closing = direction · None unknown."},
   help_restart_payload: {"de": "ESP neu starten, keine Payload erforderlich.", "en": "Restart ESP, no payload required."},
   help_mqtt_numbers: {"de": "Achtung: 0 auf cmd/shutter/N bedeutet AUF, 0 auf cmd/position/N bedeutet geschlossen. Die Statusskala ist gegenüber älteren Versionen umgekehrt: 0 geschlossen, 100 geöffnet.", "en": "Note: 0 on cmd/shutter/N means UP, while 0 on cmd/position/N means closed. The status scale is reversed compared with older versions: 0 closed, 100 open."},
   help_group_mask: {"de": "Für eine freie Gruppe: ../cmd/group/up, /down, /stop oder /shade. Beispiel für Rollläden 1, 3 und 5: Payload 0b0000000000010101, 0x15 oder 21 (ein Format auswählen).", "en": "For an ad hoc group: ../cmd/group/up, /down, /stop or /shade. Example for shutters 1, 3 and 5: payload 0b0000000000010101, 0x15 or 21 (choose one format)."},
