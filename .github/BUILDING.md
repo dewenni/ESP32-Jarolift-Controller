@@ -47,6 +47,8 @@ pio run -e esp32c3
 For this environment, use `release/esp32c3_jarolift_ota_vX.Y.Z.bin` for a local
 WebUI OTA update. The corresponding `flash` file is for initial installation.
 Choose the filename matching the device and the version in `include/config.h`.
+The matching `debug` ZIP contains the linked ELF and build metadata for
+[crash diagnostics](../Doc/Absturzdiagnose.md).
 Nothing is uploaded automatically by a build.
 
 The exports are separate build targets depending on the firmware, version header
@@ -58,9 +60,9 @@ not remove files belonging to another environment or an older version.
 
 `create_release_assets.yml` checks the tag against `include/config.h` and the
 first nonempty line of `changeNew.md`, builds that exact tag for `esp32`, `esp32s3` and `esp32c3`
-in that order, then uploads all six matching flash and OTA binaries from
+in that order, then uploads all six matching flash and OTA binaries and three debug archives from
 `release/`. Release notes come from
-`changeNew.md`. A failed version check, build or missing binary prevents release
+`changeNew.md`. A failed version check, build or missing asset prevents release
 creation. No devices are flashed.
 
 Push a new `vX.Y.Z` tag to publish a release. For a manual run, provide an existing
@@ -84,7 +86,7 @@ python3 -B tests/run_tests.py
 For a clean build, use a fresh clone of the branch and run
 `pio run -e esp32 -e esp32s3 -e esp32c3`.
 It must generate five HTML/CSS/JS assets plus `web/output/sim.json`, and six
-nonempty versioned binaries under `release/`. Copy the demo configuration as
+nonempty versioned binaries plus three debug archives under `release/`. Copy the demo configuration as
 above before deploying Pages. These local checks do not verify GitHub token
 permissions, environment rules or the actual upload/deployment on GitHub.
 

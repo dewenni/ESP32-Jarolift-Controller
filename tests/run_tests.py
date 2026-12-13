@@ -31,6 +31,7 @@ def main():
         ("node", "test_gpio_ui.cjs"),
         ("node", "test_position_ui.cjs"),
         ("node", "test_remote_mapping_ui.cjs"),
+        ("node", "test_crash_diagnostics_ui.cjs"),
     ]
     print("=== test_position_model.cpp ===", flush=True)
     with tempfile.TemporaryDirectory(prefix="jarolift-model-") as directory:

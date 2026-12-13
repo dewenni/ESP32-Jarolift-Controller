@@ -127,6 +127,7 @@ document.addEventListener("DOMContentLoaded", function () {
   initMobileNavigation();
   initHomeAssistantSettings();
   initInformationPages();
+  initCrashDiagnostics();
   initMqttConnectionStatus();
   initWiFiApDialog();
   initWiFiSsidDialog();

@@ -4,6 +4,7 @@
 #include <esp_ota_ops.h>
 #include <basics.h>
 #include <config.h>
+#include <crashDiagnostics.h>
 #include <hardware.h>
 #include <homee.h>
 #include <jarolift.h>
@@ -96,6 +97,7 @@ void setup() {
 
   // Message Service Setup (before use of MY_LOGx)
   messageSetup();
+  crashDiagnosticsSetup();
 
   // Cache firmware metrics before any network service or OTA can run.
   initFirmwareInfo();

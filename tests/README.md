@@ -56,6 +56,7 @@ Individual scripts can also be run with `python3 tests/test_….py` or
 | `test_sim_generation.py` | Demo generation without `web/output`, unchanged repeat runs, version updates and preservation of simulation source data. |
 | `test_position_ui.cjs` | Actual frontend logic: feature/calibration visibility, slider without immediate transmission, explicit execute, calibration steps, apply/cancel, queued target display/replacement, multiple independent active phases and per-channel busy state. |
 | `test_remote_mapping_ui.cjs` | Actual frontend logic: selected motor, confirmation before save, Unicode limit, removal, session ownership and cleanup after disconnect. |
+| `test_crash_diagnostics_ui.cjs` | Actual frontend logic: chunk validation, request correlation, complete multi-chunk download, disconnect during transfer and cancelled deletion. |
 
 The timer-limit test simulates the sun event minutes and does not test astronomical
 calculation, timezone or daylight-saving transitions, or an ESP/device. The

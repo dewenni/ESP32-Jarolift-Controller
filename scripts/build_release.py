@@ -1,7 +1,10 @@
 Import("env")
+import hashlib
+import json
 import os
 import re
 import shutil
+import zipfile
 
 pioenv = env.get("PIOENV")
 OTA_NAME = f"{pioenv}_jarolift_ota"         # prefix for ota release image
@@ -70,3 +73,29 @@ release_files = env.Command(
     merge_bin,
 )
 env.Depends("buildprog", release_files)
+
+
+def archive_debug(source, target, env):
+    # Keep the ELF from this link step. Rebuilding the same tag may change it.
+    elf = source[0].get_abspath()
+    with open(elf, "rb") as firmware:
+        digest = hashlib.sha256(firmware.read()).hexdigest()
+    metadata = {
+        "version": version,
+        "environment": pioenv,
+        "elf_sha256": digest,
+        "platform": env.GetProjectOption("platform"),
+    }
+    archive = target[0].get_abspath()
+    os.makedirs(os.path.dirname(archive), exist_ok=True)
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+        bundle.write(elf, "firmware.elf")
+        bundle.writestr("build-info.json", json.dumps(metadata, indent=2) + "\n")
+
+
+debug_archive = env.Command(
+    os.path.join(release_path, f"{pioenv}_jarolift_debug_{version}.zip"),
+    ["$BUILD_DIR/${PROGNAME}.elf", "$PROJECT_DIR/scripts/build_release.py", "$PROJECT_DIR/platformio.ini"],
+    archive_debug,
+)
+env.Depends("buildprog", debug_archive)

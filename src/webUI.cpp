@@ -2,6 +2,7 @@
 #include <Update.h>
 #include <atomic>
 #include <basics.h>
+#include <crashDiagnostics.h>
 #include <language.h>
 #include <message.h>
 #include <webUI.h>
@@ -203,6 +204,7 @@ void webUICyclic() {
   for (uint8_t i = 0; i < WEB_CALLBACK_QUEUE_LEN && !ota.isActive() && dequeueWebCallback(msg); ++i) {
     // Logger reads must not log themselves at DEBUG and start another refresh.
     if (strcmp(msg.elementID, "logger_read") == 0) webReadLogBatch(msg.clientId, msg.value);
+    else if (strcmp(msg.elementID, "crash_diagnostics") == 0) crashDiagnosticsReply(msg.clientId, msg.value);
     else webCallback(msg.elementID, msg.value);
   }
 

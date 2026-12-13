@@ -719,6 +719,12 @@ There is also a log function with which you can record various messages dependin
 
 The diagnostic log retains up to **200 entries**.
 
+## Crash diagnostics
+
+Open **Settings → Access & maintenance → Crash diagnostics** to view the saved report, download it or
+delete it using the service password. See the [crash diagnostics guide](Doc/Absturzdiagnose.md)
+for partition requirements and matching firmware ELF archives.
+
 ## Telnet
 
 Telnet provides diagnostic and control commands; `help` lists the available commands. Under **Settings → Access & maintenance → Service access**, set a service password and explicitly enable Telnet. Without a service password, Telnet stays disabled in normal operation, independently of the WebUI password.

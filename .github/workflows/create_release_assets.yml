@@ -68,7 +68,7 @@ jobs:
       - name: Run host checks
         run: python -B tests/run_tests.py
 
-      - name: Create release and upload binaries
+      - name: Create release and upload firmware and debug archives
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -80,6 +80,9 @@ jobs:
               test -s "$file"
               assets+=("$file")
             done
+            file="release/${chip}_jarolift_debug_${RELEASE_TAG}.zip"
+            test -s "$file"
+            assets+=("$file")
           done
           gh release create "$RELEASE_TAG" "${assets[@]}" \
             --verify-tag \

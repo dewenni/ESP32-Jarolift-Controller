@@ -720,6 +720,12 @@ Außerdem gibt es eine Log-Funktion, mit der je nach Filter verschiedene Meldung
 
 Das Diagnose-Logbuch speichert bis zu **200 Einträge**.
 
+## Absturzdiagnose
+
+Unter **Einstellungen → Zugriff & Wartung → Absturzdiagnose** lässt sich ein gespeicherter Bericht mit dem
+Service-Passwort anzeigen, herunterladen oder löschen. Hinweise zur
+Partitionstabelle und Auswertung stehen in der [Absturzdiagnose](Doc/Absturzdiagnose.md).
+
 ## Telnet
 
 Telnet bietet Diagnose- und Steuerbefehle; `help` zeigt die verfügbaren Befehle an. Unter **Einstellungen → Zugriff & Wartung → Service-Zugänge** ein Service-Passwort setzen und Telnet ausdrücklich aktivieren. Ohne Service-Passwort bleibt Telnet im Normalbetrieb aus, unabhängig vom WebUI-Passwort.
