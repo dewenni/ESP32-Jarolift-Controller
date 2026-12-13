@@ -479,7 +479,7 @@ Keep the calibration page in the foreground. The browser sends a heartbeat; afte
 
 Calibration survives a restart; the current position estimate does not. STOP, SHADE and a restart make the position unknown. With calibrated shutters, manual UP/DOWN assumes the end position only after the full travel time plus reserve. Received commands from assigned original remotes update the same estimate, even without MQTT. Signals that are not received cannot be accounted for.
 
-Up to **16 automatic target runs** can overlap. WebUI, MQTT and Home Assistant also share a RAM queue for up to **16 waiting targets**. New requests are collected for 200 ms; reference runs start together per direction, followed by individually staggered target runs. STOP deadlines within a one-second window share a group STOP, adding up to approximately ±0.5 seconds of planned timing deviation. Upcoming STOPs take priority over further starts. A new target replaces the waiting target for the same shutter without changing its queue position. The WebUI keeps other calibrated shutters usable and marks pending targets with a spinner in the execute button and a compact queued-target label; the queue position is available in the button tooltip. Calibration requires an idle controller and an empty queue. Manual commands have priority, cancel the automatic sequence and discard all waiting targets; there is no automatic restart. Once accepted, a normal percentage run is completed by the ESP even if the browser is closed. Motor learning/unlearning or end-position changes invalidate that shutter's calibration; disabling positioning or starting OTA aborts automatic movement sequences.
+Up to **16 automatic target runs** can overlap. WebUI, MQTT and Home Assistant also share a RAM queue for up to **16 waiting targets**. New requests are collected for 200 ms. Each channel receives its own reference, target and STOP commands. Motor runs can overlap, while the radio sends one command at a time and reserves time for upcoming STOPs. A new target replaces the waiting target for the same shutter without changing its queue position. The WebUI keeps other calibrated shutters usable and marks pending targets with a spinner in the execute button and a compact queued-target label; the queue position is available in the button tooltip. Calibration requires an idle controller and an empty queue. Manual commands have priority, cancel the automatic sequence and discard all waiting targets; there is no automatic restart. Once accepted, a normal percentage run is completed by the ESP even if the browser is closed. Motor learning/unlearning or end-position changes invalidate that shutter's calibration; disabling positioning or starting OTA aborts automatic movement sequences.
 
 A reference run compensates for an unknown initial position. It cannot protect against an unreceived remote command during the run. Test 25%, 50% and 75% on each calibrated shutter before relying on the estimate.
 
@@ -615,7 +615,7 @@ payload:    {0b0000000000010101, 0x15, 21}
 
 The controller will also send a status **based on the commands**.  
 
-The status is an estimate without motor feedback. Calibrated shutters assume a manual UP/DOWN endpoint only after the full travel time plus reserve; uncalibrated shutters report the expected endpoint immediately. Received commands from assigned original remotes update the same estimate even while MQTT is offline. Missed signals remain undetectable. STOP/SHADE invalidate the estimate; `None` means unknown. MQTT reconnect republishes the current estimate. Command codes (0 = UP, 1 = DOWN) are unchanged, not percentage targets.
+The status is an estimate without motor feedback. Calibrated shutters assume a manual UP/DOWN endpoint only after the full travel time plus reserve; uncalibrated shutters report the expected endpoint immediately. While a calibrated direction is known, the retained status uses `opening` or `closing` during manual UP/DOWN runs, received commands from assigned original remotes, and controller-managed reference, target and calibration runs. These are direction states, not measured position. STOP, SHADE, send errors and a restart with unknown position report `None`. MQTT reconnect republishes the current status. Command codes (0 = UP, 1 = DOWN) are unchanged, not percentage targets.
 
 ```text
 
@@ -627,6 +627,10 @@ Status:     Shutter CLOSED
 topic:      ../status/shutter/1 ... status/shutter/16
 payload:    {0}
 
+Status:     Shutter opening / closing
+topic:      ../status/shutter/1 ... status/shutter/16
+payload:    {opening} / {closing}
+
 Status:     Shutter SHADE
 topic:      ../status/shutter/1 ... status/shutter/16
 payload:    {None}
@@ -637,7 +641,7 @@ payload:    {None}
 
 ### Percentage targets / Home Assistant
 
-With positioning enabled globally and valid channel calibration, `../cmd/position/1` through `/16` accept integer opening targets from 0 (closed) to 100 (open), without retain. The same reference setting as the WebUI is used. Discovery automatically adds percentage control for eligible channels and removes it when disabled or uncalibrated. OPEN/CLOSE/STOP remain available; group percentage moves are not included.
+With positioning enabled globally and valid channel calibration, `../cmd/position/1` through `/16` accept integer opening targets from 0 (closed) to 100 (open), without retain. The same reference setting as the WebUI is used. Discovery automatically adds percentage control for eligible channels and removes it when disabled or uncalibrated. OPEN/CLOSE/STOP remain available; group percentage moves are not included. Home Assistant's position template ignores nonnumeric states such as `opening`, `closing` and `None`; its state template uses `opening` and `closing` to show the known direction.
 
 ### Remotes
 
@@ -706,3 +710,7 @@ Telnet provides diagnostic and control commands; `help` lists the available comm
 Connect with `telnet <ESP-IP-address>` and enter the service password at the password prompt. No username is required. An incorrect password disconnects the client; each new connection requires authentication again. Setup Mode follows the rules under [Access and passwords](#access-and-passwords).
 
 <img style="width: 500px;" src="./Doc/webUI_telnet.png">
+
+## Contributors
+
+- Juan Ibiapina reported, fixed and tested the per-channel positioning issue on TDEF motors. [GitHub profile](https://github.com/juanibiapina) · [PR #97](https://github.com/dewenni/ESP32-Jarolift-Controller/pull/97)
