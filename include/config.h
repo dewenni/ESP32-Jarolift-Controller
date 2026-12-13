@@ -7,7 +7,7 @@
 /*-------------------------------------------------------------------------------
 General Configuration
 --------------------------------------------------------------------------------*/
-#define VERSION "v2.1.0" // internal program version
+#define VERSION "v2.2.0" // internal program version
 
 #define WIFI_RECONNECT 30000     // Delay between wifi reconnection tries
 #define MQTT_RECONNECT 10000     // Delay between mqtt reconnection tries
@@ -112,7 +112,7 @@ struct s_cfg_gpio {
 };
 
 struct s_cfg_auth {
-  bool enable = true;
+  bool enable = false;
   char user[64];
   char password[64];
 };
