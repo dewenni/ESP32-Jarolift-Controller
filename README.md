@@ -143,7 +143,7 @@ you can find working setups from users of this project here: [working setups](ht
 - `YB-ESP32-S3-ETH`
 - `WT32-ETH01`
 
-Starting with firmware version **v2.0.0**, the ESP32-S2 is unsupported. Its limited internal RAM leaves too little headroom for reliable operation with the current feature set. For new builds, use an ESP32-S3 or ESP32-C3.
+Starting with firmware version **v2.2.0**, releases no longer include ESP32-S2 builds. Its limited internal RAM leaves too little headroom for reliable operation with the current feature set. For new builds, use an ESP32-S3 or ESP32-C3.
 
 ## CC1101 433Mhz
 

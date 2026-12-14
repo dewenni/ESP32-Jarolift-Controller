@@ -144,7 +144,7 @@ Du findest funktionierende Setups von Benutzern dieses Projekts hier: [funktioni
 - `YB-ESP32-S3-ETH`
 - `WT32-ETH01`
 
-Ab Firmware-Version **v2.0.0** entfällt die Unterstützung für den ESP32-S2. Sein begrenzter interner RAM bietet zu wenig Reserve für einen zuverlässigen Betrieb mit dem aktuellen Funktionsumfang. Für neue Aufbauten eignen sich ESP32-S3 oder ESP32-C3.
+Ab Firmware-Version **v2.2.0** enthalten die Releases keine Builds für den ESP32-S2 mehr. Sein begrenzter interner RAM bietet zu wenig Reserve für einen zuverlässigen Betrieb mit dem aktuellen Funktionsumfang. Für neue Aufbauten eignen sich ESP32-S3 oder ESP32-C3.
 
 ## CC1101 433Mhz
 

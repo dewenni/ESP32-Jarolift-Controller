@@ -1,3 +1,18 @@
+# v2.2.0
+
+- [FIX] Send automatic positioning starts and STOPs using each channel’s paired serial number. Schedule radio transmissions around STOP deadlines and measure travel from each channel’s first successful transmission (#97).
+- [FEATURE] Report known shutter movement as `opening` or `closing` over MQTT and in Home Assistant. Report the estimated endpoint during a reference reversal pause (#99).
+- [FEATURE] Add the RF-Gateway-433 v0.0.1 GPIO preset for ESP32-S3 and optional two-colour operating status LEDs. Group CC1101, W5500 and LED pins under Device settings. Use USB CDC for serial diagnostics on ESP32-S3.
+- [FEATURE] Add on-device configuration backup, restore and backup export.
+- [FEATURE] Refresh the WebUI logger live with EspWebUI v0.0.17. Reassemble fragmented log messages and reduce repeated Wi-Fi reconnect messages.
+- [FEATURE] Add persistent crash diagnostics and a matching ELF debug archive for each firmware build.
+- [FIX] Apply sunrise and sunset timer limits to the complete time in minutes, including offsets (#96).
+- [FIX] Keep the configuration import status clear of the buttons and align the connection rows on the System page.
+- [CHANGE] Default WebUI authentication to disabled for new configurations in normal operation. Existing configurations load their saved setting.
+- [BUILD] Build release assets and the Pages demo in GitHub Actions. Restore missing local firmware exports without recompiling. Pin ESP_Git_OTA to v0.0.3 and drop ESP32-S2 builds.
+
+---
+
 # v2.1.0
 
 - [FEATURE] Run up to 16 calibrated shutter target sequences concurrently, with a shared buffer for 16 additional waiting targets across WebUI, MQTT and Home Assistant.
@@ -267,6 +282,15 @@ Supported Chips:
 - [FEATURE] add support for received remote signals
 - [FEATURE] add support for multiple ESP32 Chips
 - [FEATURE] add additional ESP-Chip infos in the system section of the WebUI
+
+---
+
+# v1.6.3
+
+- [IMPROVE] improved Login Form Feedback for Incorrect Credentials
+- [IMPROVE] add build script to automatically update version in github-pages
+- [BUGFIX] fix missing log entries from jarolift-controller library #29 #33
+- [BUGFIX] device counter was not saved after editing in WebUI settings #33
 
 ---
 
