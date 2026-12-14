@@ -126,6 +126,10 @@ The project home is here: [Project Home](http://www.bastelbudenbuben.de/2017/04/
 
 you can find working setups from users of this project here: [working setups](https://github.com/dewenni/ESP32-Jarolift-Controller/discussions/34)
 
+The **RF-Gateway-433** is a custom ESP32-S3 board for the Jarolift Controller
+with Ethernet, a 433 MHz radio module and a matching enclosure.
+[RF-Gateway-433 introduction](https://github.com/dewenni/ESP32-Jarolift-Controller/discussions/100)
+
 ## ESP32
 
 **Supported ESP32 variants (at least 4 MB flash)**

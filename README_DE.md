@@ -127,6 +127,10 @@ Die Homepage des Projekts ist hier: [Project Home](http://www.bastelbudenbuben.d
 
 Du findest funktionierende Setups von Benutzern dieses Projekts hier: [funktionierende Setups](https://github.com/dewenni/ESP32-Jarolift-Controller/discussions/34)
 
+Das **RF-Gateway-433** ist eine für den Jarolift-Controller entwickelte ESP32-S3-Platine
+mit Ethernet, 433-MHz-Funkmodul und passendem Gehäuse.
+[Vorstellung des RF-Gateway-433](https://github.com/dewenni/ESP32-Jarolift-Controller/discussions/100)
+
 ## ESP32
 
 **Unterstützte ESP32-Varianten (mindestens 4 MB Flash)**
