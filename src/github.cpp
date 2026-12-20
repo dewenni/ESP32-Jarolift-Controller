@@ -3,8 +3,8 @@
 #include <github.h>
 #include <message.h>
 
-// Without setCa() the library does not verify the download server certificate.
-// Images are unsigned; older releases are explicitly labelled in the Tools page.
+// Set a CA on Arduino-ESP32 3 to verify GitHub. Arduino-ESP32 4 uses its CA bundle.
+// Firmware images are unsigned. The Tools page identifies older releases.
 #define GITHUB_OWNER "dewenni"
 #define GITHUB_REPO "ESP32-Jarolift-Controller"
 
@@ -60,7 +60,7 @@ bool ghGetLatestRelease(GithubRelease *release, GithubReleaseInfo *info, const c
   }
 
   // Get the latest release from GitHub
-  *release = ota.getLatestRelease();
+  *release = ota.getLatestReleaseMetadata();
 
   // check if the release is valid
   if (release->tag_name == nullptr || release->html_url == nullptr) {
