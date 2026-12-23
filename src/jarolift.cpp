@@ -14,6 +14,7 @@
 static muTimer cmdTimer = muTimer();
 static muTimer timerTimer = muTimer();
 static const char *TAG = "JARO"; // LOG TAG
+static bool radioUsed = false;   // a telegram was attempted since setup
 
 std::queue<JaroCommand> jaroCmdQueue;
 
@@ -41,6 +42,31 @@ void mqttSendPosition(uint8_t channel, int8_t position, ShutterMotion motion) {
     snprintf(topic, sizeof(topic), "%s%d", addTopic("/status/shutter/"), channel + 1);
     mqttPublish(topic, payload, true);
   }
+}
+
+/**
+ * *******************************************************************
+ * @brief   result of the last radio transmission
+ * @details "None" until the first telegram: only sending proves the transmitter
+ * @param   none
+ * @return  "OK", "ERROR" or "None"
+ * *******************************************************************/
+const char *jaroRadioStatus() {
+  if (!jarolift.ready() || (radioUsed && !jarolift.lastTxOK())) return "ERROR";
+  return radioUsed ? "OK" : "None";
+}
+uint32_t jaroRadioRecoveries() { return jarolift.radioRecoveries(); }
+
+/**
+ * *******************************************************************
+ * @brief   note a sent telegram, report a failure at once
+ * @details the next command could hide it before the cyclic sysinfo
+ * @param   none
+ * @return  none
+ * *******************************************************************/
+static void radioCommandDone() {
+  radioUsed = true;
+  if (!jarolift.lastTxOK() && mqttIsConnected()) sendSysInfo();
 }
 
 /**
@@ -164,6 +190,7 @@ void jaroliftSetup() {
   jarolift.setBaseSerial(config.jaro.serial);
   jarolift.setLegacyLearnMode(!config.jaro.learn_mode);
   jarolift.begin();
+  radioUsed = false;
 
   if (jarolift.getCC1101State()) {
     ESP_LOGI(TAG, "CC1101 Transceiver connected!");
@@ -275,6 +302,7 @@ void processJaroCommands() {
     }
 
     jaroCmdQueue.pop();
+    radioCommandDone();
   }
 }
 
@@ -308,5 +336,6 @@ bool jaroPositionSend(uint8_t channel, JaroCmdType type) {
   case CMD_STOP: jarolift.cmdChannel(JaroliftController::CMD_STOP, channel); break;
   default: return false;
   }
+  radioCommandDone();
   return jarolift.lastTxOK();
 }
