@@ -663,6 +663,14 @@ Topic: `../status/remote/0c7c000f`
 
 ## zusätzliche Informationen (nur lesen)
 
+Ergebnis der letzten Funkübertragung, Teil der Systeminformationen, die alle 10 Sekunden und nach einem fehlgeschlagenen Befehl gesendet werden:
+
+```text
+Topic: ESP32-Jarolift-Controller/sysinfo = {..., "radio":"OK", "radio_recoveries":0}
+```
+
+`radio` ist `OK`, wenn der CC1101 gesendet hat, `ERROR`, wenn er auch nach erneuter Einrichtung und Wiederholung des Befehls nicht gesendet hat, und `None` bis zum ersten Befehl nach einem Neustart. `radio_recoveries` zählt die Befehle seit dem Neustart, die diesen zweiten Versuch brauchten. Der Status bestätigt nicht, dass ein Motor den Befehl empfangen hat. Home Assistant zeigt beide Werte als Diagnose-Entitäten.
+
 Statusinformationen über WiFi:
 
 ```text

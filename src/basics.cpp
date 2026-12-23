@@ -5,6 +5,7 @@
 #include <ETH.h>
 #include <SPI.h>
 #include <basics.h>
+#include <jarolift.h>
 
 #ifndef ETH_PHY_TYPE
 #define ETH_PHY_TYPE ETH_PHY_W5500
@@ -264,6 +265,8 @@ void sendSysInfo() {
   sysInfoJSON["heap"] = heap;
   sysInfoJSON["flash"] = flash;
   sysInfoJSON["sw_version"] = VERSION;
+  sysInfoJSON["radio"] = jaroRadioStatus();
+  sysInfoJSON["radio_recoveries"] = jaroRadioRecoveries();
   char sendInfoJSON[255] = {'\0'};
   serializeJson(sysInfoJSON, sendInfoJSON);
   mqttPublish(addTopic("/sysinfo"), sendInfoJSON, false);
