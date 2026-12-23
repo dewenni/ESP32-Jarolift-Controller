@@ -107,6 +107,9 @@ static void beginWiFiConnection() {
   // Reapply these settings after the reconnect path resets the WiFi stack.
   WiFi.setSleep(WIFI_PS_NONE);
   esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N);
+  // The default fast scan joins the first access point found, not the strongest.
+  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
   uint8_t bssid[6];
   if (strlen(config.wifi.bssid) == 17 && parseBSSID(config.wifi.bssid, bssid)) {
     WiFi.begin(config.wifi.ssid, config.wifi.password, 0, bssid);
