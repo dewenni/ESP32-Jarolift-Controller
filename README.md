@@ -25,14 +25,23 @@
 
 -----
 
-<div align="center">
-If you like this project, feel free to push the <b>[Star ⭐️]</b> button and click <b>[Watch 👁]</b> to stay updated.
-<br><br>
-And if you'd like to support my work, you can also<p>
-
-[![Sponsor](https://img.shields.io/badge/Sponsor%20me%20on-GitHub-%23EA4AAA.svg?style=for-the-badge&logo=github)](https://github.com/sponsors/dewenni)
-
-</div>
+<table>
+  <tr>
+    <td align="center"><strong>🩷 Support this project</strong></td>
+  </tr>
+  <tr>
+    <td align="center">
+      <p>I develop this project in my spare time. I test new features on real hardware, fix bugs and answer your questions.</p>
+      <p>If you find this project useful, consider contributing <strong>$1 per month</strong>. That’s less than a cup of coffee, and it helps me buy test hardware.</p>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/sponsors/dewenni"><strong>♡ Become a Sponsor on GitHub</strong></a><br>
+      <sub>One-time and monthly contributions are both welcome. Thank you!</sub>
+    </td>
+  </tr>
+</table>
 
 -----
 
@@ -250,7 +259,7 @@ Open **Tools → Firmware update → Local file**, select the OTA binary for you
 
 Open **Tools → Firmware update → From GitHub** and click **Check GitHub version**. The installed version, latest published release and availability of a matching OTA file are displayed directly on this page. A separate installation button appears when an installable release is found; checking alone does not start an update. Older releases are explicitly marked as a downgrade and require confirmation.
 
-The version link in the navigation footer takes you to this section. Updates are no longer performed in a version popup.
+Select the version number to read the release notes. When you open the WebUI, your browser checks GitHub directly for the latest public release and caches the result locally for six hours. **Check again** refreshes it immediately. An amber dot appears only when a newer version is available. **Go to update tools** opens the Tools page, where you can start the installation yourself.
 
 <img style="width: 500px;" src="./Doc/webUI_github_ota.gif">
 

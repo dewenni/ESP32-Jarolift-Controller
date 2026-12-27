@@ -25,14 +25,23 @@
 
 -----
 
-<div align="center">
-Wenn dir dieses Projekt gefällt, klicke gerne auf <b>[Star ⭐️]</b> und <b>[Watch 👁]</b> um auf dem Laufenden zu bleiben.
-<br><br>
-Und wenn du meine Arbeit unterstützen möchtest, kannst auch folgendes nutzen <p>
-
-[![Sponsor](https://img.shields.io/badge/Sponsor%20me%20on-GitHub-%23EA4AAA.svg?style=for-the-badge&logo=github)](https://github.com/sponsors/dewenni)
-
-</div>
+<table>
+  <tr>
+    <td align="center"><strong>🩷 Projekt unterstützen</strong></td>
+  </tr>
+  <tr>
+    <td align="center">
+      <p>Ich entwickle dieses Projekt in meiner Freizeit. Ich teste neue Funktionen an echter Hardware, behebe Fehler und beantworte eure Fragen.</p>
+      <p>Mit <strong>1 US-Dollar im Monat</strong> hilfst du mir, Testhardware zu kaufen. Das kostet dich weniger als eine Tasse Kaffee.</p>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/sponsors/dewenni"><strong>♡ Sponsor auf GitHub werden</strong></a><br>
+      <sub>Einmalig oder monatlich – vielen Dank für deine Unterstützung!</sub>
+    </td>
+  </tr>
+</table>
 
 -----
 
@@ -249,7 +258,7 @@ Unter **Tools → Firmware-Update → Lokale Datei** die OTA-Datei für die verw
 
 Unter **Tools → Firmware-Update → Von GitHub** auf **GitHub-Version prüfen** klicken. Installierte Version, letztes veröffentlichtes Release und die Verfügbarkeit einer passenden OTA-Datei werden direkt auf dieser Seite angezeigt. Ist ein installierbares Release vorhanden, erscheint ein eigener Installationsbutton. Die Prüfung allein startet kein Update. Ältere Versionen werden ausdrücklich als Downgrade gekennzeichnet und müssen bestätigt werden.
 
-Der Versionslink unten in der Navigation führt zu diesem Bereich. Das Update findet nicht mehr in einem Versions-Popup statt.
+Ein Klick auf die Versionsnummer öffnet die Versionshinweise. Beim Öffnen der WebUI fragt der Browser das neueste öffentliche Release direkt bei GitHub ab und speichert das Ergebnis sechs Stunden lokal. **Erneut prüfen** aktualisiert es sofort. Der bernsteinfarbene Punkt erscheint nur bei einer neueren Version. **Zu den Update-Tools** öffnet die Tools-Seite. Die Installation startest du dort selbst.
 
 <img style="width: 500px;" src="./Doc/webUI_github_ota.gif">
 
