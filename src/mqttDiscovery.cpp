@@ -253,4 +253,8 @@ void mqttDiscoverySetup(bool reset) {
   mqttHaConfig(TYP_SYSINFO, "heap", NULL, "sensor", "%", "{{ value_json.heap.split(' ')[0] }}", "mdi:memory", DEV_TEXT, nullPar());
   mqttHaConfig(TYP_SYSINFO, "flash", NULL, "sensor", "%", "{{ value_json.flash.split(' ')[0] }}", "mdi:harddisk", DEV_TEXT, nullPar());
   mqttHaConfig(TYP_SYSINFO, "sw_version", NULL, "sensor", NULL, "{{ value_json.sw_version }}", "mdi:github", DEV_TEXT, nullPar());
+  // Result of the last transmission, "None" = unknown until the first command
+  mqttHaConfig(TYP_SYSINFO, "radio", "problem", "binary_sensor", NULL, "{{ {'OK': 'OFF', 'ERROR': 'ON'}.get(value_json.radio) }}", NULL, DEV_TEXT,
+               nullPar());
+  mqttHaConfig(TYP_SYSINFO, "radio_recoveries", NULL, "sensor", NULL, "{{ value_json.radio_recoveries }}", "mdi:radio-tower", DEV_TEXT, nullPar());
 }

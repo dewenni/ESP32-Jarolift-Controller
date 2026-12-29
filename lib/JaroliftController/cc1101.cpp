@@ -446,9 +446,12 @@ bool CC1101::sendData(CCPACKET packet) {
   setRxState();
 
   // Check that the RX state has been entered
+  const unsigned long startTime = millis();
   while (((marcState = readStatusReg(CC1101_MARCSTATE)) & 0x1F) != 0x0D) {
     if (marcState == 0x11) // RX_OVERFLOW
       flushRxFifo();       // flush receive queue
+    if (millis() - startTime > 200)
+      return false; // a faulty module must not block the boot
   }
 
   delayMicroseconds(500);

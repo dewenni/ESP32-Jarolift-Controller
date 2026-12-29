@@ -38,6 +38,8 @@ void jaroCmd(JaroCmdSrvType type, uint8_t channel);
 bool jaroPositionSend(uint8_t channel, JaroCmdType type);
 uint32_t jaroPositionSentAt();
 bool jaroCommandsPending();
+const char *jaroRadioStatus();
+uint32_t jaroRadioRecoveries();
 
 // Estimated opening: 0 closed, 100 open; -1 reports motion or MQTT None.
 enum class ShutterMotion : uint8_t { Still, Opening, Closing };

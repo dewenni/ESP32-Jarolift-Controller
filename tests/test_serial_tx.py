@@ -10,7 +10,7 @@ LIB = ROOT / "lib/JaroliftController"
 METHODS = (
     "JaroliftController", "~JaroliftController", "setBaseSerial", "getSerial",
     "setChannelSerial", "setKeys", "setGPIO", "txAddLevel", "radioTxFrame", "radioTxGroupH",
-    "radioTx", "generateKey", "generateEncrypted", "cmdChannel", "cmdGroup",
+    "radioTx", "radioSend", "generateKey", "generateEncrypted", "cmdChannel", "cmdGroup",
     "cmdLearn", "cmdUnlearn", "cmdSetEndPointUp", "cmdDeleteEndPointUp",
     "cmdSetEndPointDown", "cmdDeleteEndPointDown",
 )
@@ -44,7 +44,9 @@ constexpr int portMUX_INITIALIZER_UNLOCKED = 0;
 constexpr int HIGH = 1, LOW = 0;
 constexpr int ESP32_BUS_TYPE_RMT_TX = 1, CC1101_MARCSTATE = 0, RMT_WAIT_FOR_EVER = 0;
 struct rmt_data_t { uint16_t duration0, duration1; uint8_t level0, level1; };
-struct CC1101 { int readStatusReg(int) { return 0; } };
+static int marcState = 0x13, repairedState = 0x13;
+static unsigned repairs = 0;
+struct CC1101 { int readStatusReg(int) { return marcState; } };
 std::vector<rmt_data_t> symbols;
 static unsigned writes = 0;
 static uint16_t counter = 0;
@@ -65,6 +67,7 @@ METHODS
 
 JaroliftController *JaroliftController::instance_ = nullptr;
 void JaroliftController::initRmt() { rmtOK_ = true; }
+bool JaroliftController::initRadio() { ++repairs; marcState = repairedState; return true; }
 void JaroliftController::enterTx() {}
 void JaroliftController::enterRx() {}
 uint16_t JaroliftController::getDeviceCounter() { return counter; }
@@ -146,7 +149,26 @@ int main() {
     radio.cmdDeleteEndPointDown(bad);
     assert(writes == before && !radio.lastTxOK() && counter == testCounter + 1);
   }
-  puts("PASS: all 16 TX serials, keys, discriminators, legacy-compatible command frames and invalid channels.");
+
+  // A module that is not in TX state is set up again and gets the same telegram once more.
+  radio.setBaseSerial(0x123450);
+  marcState = 0;
+  counter = testCounter;
+  unsigned sent = writes;
+  assert(repairs == 0);
+  radio.cmdChannel(JaroliftController::CMD_DOWN, 3);
+  checkFrame(radio, 0x1234503, 1 << 3, 2);
+  assert(repairs == 1 && radio.radioRecoveries() == 1 && writes == sent + 4);
+
+  // Still not transmitting: one retry, reported as failed, counter not consumed.
+  marcState = repairedState = 0;
+  counter = testCounter;
+  sent = writes;
+  radio.cmdChannel(JaroliftController::CMD_UP, 3);
+  assert(!radio.lastTxOK() && counter == testCounter && repairs == 2);
+  assert(radio.radioRecoveries() == 1 && writes == sent + 4);
+
+  puts("PASS: radio recovery, all 16 TX serials, keys, discriminators, legacy-compatible command frames and invalid channels.");
 }
 """
 

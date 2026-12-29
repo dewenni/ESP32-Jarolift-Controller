@@ -46,6 +46,7 @@ public:
   bool ready() const { return initOK_; }
   bool lastTxOK() const { return lastTxOK_; }
   uint32_t lastTxMs() const { return lastTxMs_; }
+  uint32_t radioRecoveries() const { return radioRecoveries_; }
   void loop();
 
   // Einzelbefehle
@@ -160,11 +161,14 @@ private:
   bool rmtOK_ = false;
   bool lastTxOK_ = false;
   uint32_t lastTxMs_ = 0;
+  uint32_t radioRecoveries_ = 0; // since restart
+  bool initRadio();
   void initRmt();
   void txAddLevel(uint8_t level, uint16_t durationUs);
   void radioTxFrame(int length);
   void radioTxGroupH();
   bool radioTx(int repetitions);
+  bool radioSend(int repetitions);
   void enterRx();
   void enterTx();
   void processRxData();

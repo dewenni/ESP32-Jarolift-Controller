@@ -266,20 +266,13 @@ void JaroliftController::radioTxGroupH() {
  *          the RMT peripheral. The pulse timing is therefore exact even
  *          on single core chips (ESP32-S2) where WiFi interrupts used to
  *          stretch the software delays and corrupt the telegram.
+ *          If the CC1101 did not transmit, it is set up again and the same
+ *          telegram is sent once more. Motors ignore a repeated counter.
  * @param   repetitions
- * @return  whether at least one repetition was transmitted
+ * @return  whether the telegram was transmitted
  * *******************************************************************/
 bool JaroliftController::radioTx(int repetitions) {
-  lastTxOK_ = false;
   pack_ = ((button_ & 0xFULL) << 60) | ((newSerial_ & 0x0FFFFFFFULL) << 32) | encrypted_;
-  if (perimanGetPinBusType(gpio_.gdo0) != ESP32_BUS_TYPE_RMT_TX) {
-    ESP_LOGW(TAG, "GDO0 (GPIO %d) is no longer attached to RMT (bus type %d) - re-init", gpio_.gdo0, (int)perimanGetPinBusType(gpio_.gdo0));
-    initRmt();
-  }
-  if (!rmtOK_) {
-    ESP_LOGE(TAG, "RMT not initialized - telegram not sent");
-    return false;
-  }
 
   // build telegram once
   txSymbolCount_ = 0;
@@ -302,6 +295,37 @@ bool JaroliftController::radioTx(int repetitions) {
     txAddLevel(HIGH, 1);
   }
 
+  lastTxOK_ = radioSend(repetitions);
+  if (!lastTxOK_) {
+    ESP_LOGW(TAG, "CC1101 did not transmit - re-init and resend");
+    if (initRadio()) {
+      enterTx();
+      lastTxOK_ = radioSend(repetitions);
+    }
+    if (lastTxOK_)
+      radioRecoveries_++;
+    else
+      ESP_LOGE(TAG, "CC1101 did not transmit - telegram lost");
+  }
+  return lastTxOK_;
+}
+
+/**
+ *******************************************************************
+ * @brief   output the prepared telegram
+ * @param   repetitions
+ * @return  whether it was sent with the CC1101 in TX state
+ * *******************************************************************/
+bool JaroliftController::radioSend(int repetitions) {
+  if (perimanGetPinBusType(gpio_.gdo0) != ESP32_BUS_TYPE_RMT_TX) {
+    ESP_LOGW(TAG, "GDO0 (GPIO %d) is no longer attached to RMT (bus type %d) - re-init", gpio_.gdo0, (int)perimanGetPinBusType(gpio_.gdo0));
+    initRmt();
+  }
+  if (!rmtOK_) {
+    ESP_LOGE(TAG, "RMT not initialized - telegram not sent");
+    return false;
+  }
+
   int okCount = 0;
   for (int a = 0; a < repetitions; a++) {
     if (rmtWrite(gpio_.gdo0, txSymbols_, txSymbolCount_, RMT_WAIT_FOR_EVER)) {
@@ -312,11 +336,11 @@ bool JaroliftController::radioTx(int repetitions) {
     }
     delay(16); // pause between repetitions, line stays HIGH (carrier off)
   }
-  ESP_LOGD(TAG, "TX via RMT: %u symbols, %d/%d repetitions sent, MARCSTATE 0x%02X", (unsigned)txSymbolCount_, okCount, repetitions,
-           cc1101_.readStatusReg(CC1101_MARCSTATE) & 0x1F);
+  // The CC1101 stays in TX until enterRx(), any other state means no carrier.
+  const uint8_t marcState = cc1101_.readStatusReg(CC1101_MARCSTATE) & 0x1F;
+  ESP_LOGD(TAG, "TX via RMT: %u symbols, %d/%d repetitions sent, MARCSTATE 0x%02X", (unsigned)txSymbolCount_, okCount, repetitions, marcState);
   // A transmitted repetition may already have advanced the receiver counter.
-  lastTxOK_ = okCount > 0;
-  return lastTxOK_;
+  return okCount > 0 && marcState == 0x13;
 }
 
 /**
@@ -1131,6 +1155,26 @@ void JaroliftController::processRxData() {
 
 /**
  * *******************************************************************
+ * @brief   reset and configure the CC1101 and attach the TX output
+ * @param   none
+ * @return  whether module and TX output are available
+ * *******************************************************************/
+bool JaroliftController::initRadio() {
+  // init() writes the configured transmit power to the CC1101 PATABLE.
+  cc1101_.setTxPowerAmp(PA_LongDistance);
+  if (!cc1101_.init()) {
+    ESP_LOGE(TAG, "Initialisation of the CC1101 module aborted!");
+    return false;
+  }
+  cc1101_.setSyncWord(kSyncWord, false);
+  cc1101_.setCarrierFreq(CFREQ_433);
+  cc1101_.disableAddressCheck();
+  initRmt();
+  return rmtOK_;
+}
+
+/**
+ * *******************************************************************
  * @brief   Setup function for jarolift controller
  * @param   none
  * @return  none
@@ -1143,18 +1187,7 @@ void JaroliftController::begin() {
   devCount_ = getDeviceCounter();
 
   cc1101_.setGPIO(gpio_.sck, gpio_.miso, gpio_.mosi, gpio_.cs, gpio_.gdo0);
-  // init() writes the configured transmit power to the CC1101 PATABLE.
-  cc1101_.setTxPowerAmp(PA_LongDistance);
-  if (!cc1101_.init()) {
-    ESP_LOGE(TAG, "Initialisation of the CC1101 module aborted!");
-    return;
-  }
-  cc1101_.setSyncWord(kSyncWord, false);
-  cc1101_.setCarrierFreq(CFREQ_433);
-  cc1101_.disableAddressCheck();
-
-  initRmt();
-  if (!rmtOK_)
+  if (!initRadio())
     return;
   pinMode(gpio_.gdo2, INPUT_PULLUP);
   attachInterrupt(gpio_.gdo2, radioRxMeasureISR, CHANGE);
