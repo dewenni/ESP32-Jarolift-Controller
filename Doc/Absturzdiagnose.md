@@ -1,6 +1,6 @@
 # Absturzdiagnose
 
-Unter **Einstellungen → Zugriff & Wartung → Absturzdiagnose** zeigt Jarolift an, ob ein Core-Dump gespeichert ist. Der Neustartgrund steht weiterhin unter **System**.
+Unter **Diagnose → Absturzdiagnose** zeigt Jarolift an, ob ein Core-Dump gespeichert ist. Der Neustartgrund steht unter **System**. Ein manueller Neustart ist unter **Wartung** erreichbar.
 Details, Download und Löschen erfordern das eingerichtete Service-Passwort und den
 Normalbetrieb. Der Download erhält den Bericht auf dem Gerät. Ein Neustart erhält
 ihn ebenfalls, ein weiterer Absturz kann ihn überschreiben. Ein Core-Dump enthält

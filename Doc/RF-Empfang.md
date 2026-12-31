@@ -122,7 +122,17 @@ Zuordnung und Telegrammprüfung sind unterschiedliche Aufgaben: Eine unbekannte 
 
 **Der Empfang nutzt GPIO-Interrupts und den beschriebenen Softwarefilter.** Der Glitch-Filter entfernt kurze Störspitzen und die Abschlussauswertung erhält das letzte Kanalbit. Ein Erfolg beim Senden oder eine höhere eingestellte Sendeleistung ist kein Nachweis für einen besseren Empfang weit entfernter Fernbedienungen. Während eigener Sendungen ist kein gleichzeitiger Empfang möglich.
 
-## Empfang im Logbuch beurteilen
+## Empfang unter Diagnose prüfen
+
+Unter **Funkdiagnose** die Aufzeichnung starten und eine Taste auf der Fernbedienung drücken. Der ESP zeigt gültige Telegramme auch ohne Zuordnung unter Service an. Der Tastencode wird vor der Auswertung von langem STOP erfasst. Die Bitmaske beschreibt die Kanäle der Fernbedienung. Die Zuordnung zu den Rollläden erfolgt separat.
+
+Der ESP liest die Signalstärke während des Telegramms aus. Fehlt ein gültiger Messpunkt, erscheint „—“. Bei Wiederholungen zeigt die Oberfläche das Telegramm mit dem stärksten verfügbaren RSSI. Das Diagramm und die Pulszeiten im JSON-Export umfassen die 32 Bit für Seriennummer und Taste. Der Browser hält bis zum Neuladen der Seite die letzten 128 Einträge im Empfangslog.
+
+Die Uhrzeit im Log kommt vom Browser. Gleiche Telegramme mit weniger als 300 ms Abstand erscheinen in einer Zeile. Die Zahl am Ende zählt alle empfangenen Telegramme dieser Folge. Ein Klick auf eine Zeile zeigt die zugehörigen Messwerte und das Impulsdiagramm. **Zum neuesten Eintrag** schaltet die Anzeige wieder auf den laufenden Empfang um.
+
+**Kopieren** übernimmt alle Zeilen als Klartext. Falls der Browser den Zugriff auf die Zwischenablage blockiert, erscheint der Text markiert zum manuellen Kopieren. **JSON speichern** enthält zusätzlich die Messdaten. **Löschen** leert nur das Empfangslog in diesem Browserfenster. Die Aufzeichnung endet nach zwei Minuten oder beim Verlassen der Funkdiagnose.
+
+## Empfang im Systemlog beurteilen
 
 Im normalen **INFO**-Log erscheint ein an die Anwendung weitergegebener Befehl beispielsweise als:
 

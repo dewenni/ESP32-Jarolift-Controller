@@ -37,7 +37,7 @@ Ich entwickle und pflege dieses Projekt in meiner Freizeit. Wenn es dir gefällt
 
 Steuerung von Jarolift(TM) TDEF 433MHz Funkrollläden über **ESP32** und **CC1101** Transceiver Modul im asynchronen Modus.
 
-<img style="width: 700px;" src="./Doc/webUI_shutter.png">
+<img src="./Doc/webUI_shutter_de.png" alt="Rollladenbedienung" width="720">
 
 
 ## Features
@@ -89,6 +89,7 @@ Die Homepage des Projekts ist hier: [Project Home](http://www.bastelbudenbuben.d
 # Inhaltsverzeichnis
 
 - [Hardware](#hardware)
+  - [RF-Gateway-433](#rf-gateway-433)
   - [ESP32](#esp32)
   - [CC1101 433Mhz](#cc1101-433mhz)
   - [Optional: Ethernet Modul W5500](#optional-ethernet-modul-w5500)
@@ -115,18 +116,20 @@ Die Homepage des Projekts ist hier: [Project Home](http://www.bastelbudenbuben.d
   - [Status](#status)
   - [Home Assistant](#home-assistant)
 - [Optionale Kommunikation](#optionale-kommunikation)
-  - [WebUI-Logger](#webui-logger)
+  - [Systemlog und Funkdiagnose](#systemlog-und-funkdiagnose)
   - [Telnet](#telnet)
 
 -----
 
 # Hardware
 
-Du findest funktionierende Setups von Benutzern dieses Projekts hier: [funktionierende Setups](https://github.com/dewenni/ESP32-Jarolift-Controller/discussions/34)
+In den [Projektdiskussionen](https://github.com/dewenni/ESP32-Jarolift-Controller/discussions/34) zeigen Nutzer ihre funktionierenden Aufbauten.
 
-Das **RF-Gateway-433** ist eine für den Jarolift-Controller entwickelte ESP32-S3-Platine
-mit Ethernet, 433-MHz-Funkmodul und passendem Gehäuse.
-[Vorstellung des RF-Gateway-433](https://github.com/dewenni/ESP32-Jarolift-Controller/discussions/100)
+## RF-Gateway-433
+
+Das [RF-Gateway-433](https://github.com/dewenni/ESP32-Jarolift-Controller/discussions/100) wurde für den Jarolift-Controller entwickelt. Die Platine kombiniert einen ESP32-S3 mit Ethernet und einem 433-MHz-Funkmodul.
+
+<img src="./Doc/RF_Gateway_433_Case.png" alt="RF-Gateway-433 im Gehäuse mit externer Antenne" width="48%"> <img src="./Doc/RF_Gateway_433_board.png" alt="RF-Gateway-433-Platine mit Ethernet-Anschluss und Funkmodul" width="48%">
 
 ## ESP32
 
@@ -174,10 +177,6 @@ eine Standard-SPI-GPIO-Konfiguration für den CC1101 und den ESP32 ist folgende:
 <img style="width: 500px;" src="./Doc/hw_1.png">
 
 Beispiel mit ESP32-Mini und CC1101
-
-<img style="width: 500px;" src="./Doc/hw_2.png">
-
-Beispiel für direkten Austausch mit ESP32-Mini und dem Custom Board von M. Maywald (vermutlich nicht mehr verfügbar)
 
 ## Optional: Ethernet Modul W5500
 
@@ -238,21 +237,21 @@ Für Mac ist es schwierig, ein Tool mit einer grafischen Benutzeroberfläche zu 
 
 ### lokales Web OTA-Update
 
-Unter **Tools → Firmware-Update → Lokale Datei** die OTA-Datei für die verwendete ESP-Variante auswählen und **Datei installieren** anklicken. Beim ESP32 heißt die Release-Datei `esp32_jarolift_ota_vX.Y.Z.bin`; andere Chipvarianten haben einen eigenen Präfix. Für OTA die OTA-Datei verwenden, nicht das vollständige `*_flash_*`-Image zur Erstinstallation. Fortschritt und Ergebnis erscheinen auf der Tools-Seite.
+Unter **Wartung → Firmware-Update → Lokale Datei** die OTA-Datei für die verwendete ESP-Variante auswählen und **Datei installieren** anklicken. Beim ESP32 heißt die Release-Datei `esp32_jarolift_ota_vX.Y.Z.bin`; andere Chipvarianten haben einen eigenen Präfix. Für OTA die OTA-Datei verwenden, nicht das vollständige `*_flash_*`-Image zur Erstinstallation. Fortschritt und Ergebnis erscheinen unter Wartung.
 
-<img style="width: 500px;" src="./Doc/webUI_local_ota.gif">
+<img width="720" src="./Doc/webUI_local_ota_de.png" alt="Lokales Update mit simuliertem Fortschritt bei 59 %">
 
 ### GitHub OTA-Update
 
-Unter **Tools → Firmware-Update → Von GitHub** auf **GitHub-Version prüfen** klicken. Installierte Version, letztes veröffentlichtes Release und die Verfügbarkeit einer passenden OTA-Datei werden direkt auf dieser Seite angezeigt. Ist ein installierbares Release vorhanden, erscheint ein eigener Installationsbutton. Die Prüfung allein startet kein Update. Ältere Versionen werden ausdrücklich als Downgrade gekennzeichnet und müssen bestätigt werden.
+Unter **Wartung → Firmware-Update → Von GitHub** auf **GitHub-Version prüfen** klicken. Installierte Version, letztes veröffentlichtes Release und die Verfügbarkeit einer passenden OTA-Datei werden direkt auf dieser Seite angezeigt. Ist ein installierbares Release vorhanden, erscheint ein eigener Installationsbutton. Die Prüfung allein startet kein Update. Ältere Versionen werden ausdrücklich als Downgrade gekennzeichnet und müssen bestätigt werden.
 
-Ein Klick auf die Versionsnummer öffnet die Versionshinweise. Beim Öffnen der WebUI fragt der Browser das neueste öffentliche Release direkt bei GitHub ab und speichert das Ergebnis sechs Stunden lokal. **Erneut prüfen** aktualisiert es sofort. Der bernsteinfarbene Punkt erscheint nur bei einer neueren Version. **Zu den Update-Tools** öffnet die Tools-Seite. Die Installation startest du dort selbst.
+Ein Klick auf die Versionsnummer öffnet die Versionshinweise. Beim Öffnen der WebUI fragt der Browser das neueste öffentliche Release direkt bei GitHub ab und speichert das Ergebnis sechs Stunden lokal. **Erneut prüfen** aktualisiert es sofort. Der bernsteinfarbene Punkt erscheint nur bei einer neueren Version. **Zur Wartung** öffnet Wartung. Die Installation startest du dort selbst.
 
-<img style="width: 500px;" src="./Doc/webUI_github_ota.gif">
+<img width="720" src="./Doc/webUI_github_ota_de.png" alt="GitHub-Update mit simuliertem Fortschritt bei 73 %">
 
 ### PlatformIO OTA-Update
 
-Drahtlose Uploads über ArduinoOTA verwenden das **Service-Passwort**, unabhängig von der WebUI-Authentifizierung. Dieses wird unter **Einstellungen → Zugriff & Wartung → Service-Zugänge** gesetzt. Ein leeres Service-Passwort deaktiviert ArduinoOTA im Normalbetrieb; es gibt dort kein Ersatzpasswort.
+Drahtlose Uploads über ArduinoOTA verwenden das **Service-Passwort**, unabhängig von der WebUI-Authentifizierung. Dieses wird unter **Einstellungen → Zugriff & Sicherheit → Service-Zugänge** gesetzt. Ein leeres Service-Passwort deaktiviert ArduinoOTA im Normalbetrieb; es gibt dort kein Ersatzpasswort.
 
 In `platformio.ini` die passende Umgebung verwenden und folgende Werte setzen:
 
@@ -278,7 +277,7 @@ Anschließend das Netzwerk konfigurieren, die Einstellungen speichern und für d
 
 ## Zugänge und Passwörter
 
-WebUI-Zugang und Service-Zugang werden getrennt unter **Einstellungen → Zugriff & Wartung** eingerichtet:
+WebUI-Zugang und Service-Zugang werden getrennt unter **Einstellungen → Zugriff & Sicherheit** eingerichtet:
 
 | Zugang | Normalbetrieb | Setup-Mode |
 | --- | --- | --- |
@@ -299,7 +298,7 @@ Die Einstellungen sind in fünf Kategorien gegliedert. Innerhalb einer Kategorie
 | **Netzwerk** | WLAN-Zugangsdaten, optional fester Accesspoint (BSSID), IP-Konfiguration und Ethernet/W5500. Die GPIO-Zuweisung liegt unter Gerät. |
 | **Integrationen** | MQTT-Broker/Topic/Zugangsdaten, Home-Assistant-Discovery und homee. Home-Assistant-Discovery setzt eingerichtetes und aktiviertes MQTT voraus. |
 | **Gerät** | Globaler Schalter für die Positionssteuerung, JAROLIFT-Protokolleinstellungen, Rollläden, Gruppen und GPIO-Zuweisung einschließlich W5500, Platinen-Preset und Status-LED. Hier werden unter anderem Controller-Seriennummer/Masterkeys, Gerätezähler und Anlernmethode eingestellt, Rollläden aktiviert und benannt, Motoren angelernt sowie Gruppen definiert. |
-| **Zugriff & Wartung** | Optionale WebUI-Authentifizierung und das separate Service-Passwort mit dem Telnet-Schalter. Siehe [Zugänge und Passwörter](#zugänge-und-passwörter). |
+| **Zugriff & Sicherheit** | Optionale WebUI-Authentifizierung und das separate Service-Passwort mit dem Telnet-Schalter. Siehe [Zugänge und Passwörter](#zugänge-und-passwörter). |
 
 Für WLAN gibt es getrennte Suchbuttons für **SSID** und **Accesspoint/BSSID**. Ein gefundenes Netz beziehungsweise einen Accesspoint im Dialog auswählen; versteckte SSIDs lassen sich weiterhin manuell eingeben. Eine leere BSSID erlaubt die automatische Accesspoint-Auswahl. Mit fester BSSID wird nur dieser Accesspoint verwendet. Bei Änderung der SSID wird die bisherige BSSID zurückgesetzt.
 
@@ -329,11 +328,11 @@ Alte Konfigurationen behalten die einfarbige Setup-Anzeige; `-1` deaktiviert ein
 LED-Ausgang. Beim Einschalten kann die rote LED durch ROM-Ausgaben kurz aufleuchten.
 Der S3-Build verwendet USB-CDC für die serielle Diagnose und hält UART0-GPIO43/44 frei.
 
-<img style="width: 500px;" src="./Doc/webUI_settings.png">
+<img src="./Doc/webUI_settings_de.png" alt="WebUI-Einstellungen" width="720">
 
 ## Konfiguration importieren und exportieren
 
-Unter **Tools → Konfiguration** lässt sich `config.json` anzeigen, exportieren und importieren. Der Name der ausgewählten Importdatei ist beliebig; übernommen wird sie immer als `config.json`. Vor dem Ersetzen wird gültiges JSON mit dem projektspezifischen Abschnitt geprüft. Nach erfolgreichem Import oder Wiederherstellen startet das Gerät automatisch neu.
+Unter **Wartung → Konfiguration** lässt sich `config.json` anzeigen, exportieren und importieren. Der Name der ausgewählten Importdatei ist beliebig; übernommen wird sie immer als `config.json`. Vor dem Ersetzen wird gültiges JSON mit dem projektspezifischen Abschnitt geprüft. Nach erfolgreichem Import oder Wiederherstellen startet das Gerät automatisch neu.
 
 **Backup auf dem Gerät** kopiert die bereits gespeicherte Konfiguration nach `config_backup.json`. Das Wiederherstellen ersetzt die aktuelle Konfiguration; das Backup bleibt erhalten. Beide Dateien zeigen ihren letzten Speicherzeitpunkt, bei fehlender gültiger Gerätezeit „Zeitpunkt unbekannt“. Schreib- oder Platzfehler lassen die bisherige Zieldatei bestehen.
 
@@ -341,7 +340,7 @@ Mit **Backup exportieren** lässt sich der gesicherte Stand direkt als `config_b
 
 Das lokale Backup liegt auf demselben Flash und ersetzt keinen Export auf den Computer. Es enthält Zugangsdaten und sichert ausschließlich die Konfiguration, keine separat gespeicherten Zähler oder Verlaufsdaten. Exportierte Dateien vertraulich behandeln und nicht unbereinigt veröffentlichen.
 
-<img style="width: 500px;" src="./Doc/webUI_tools.png">
+<img width="720" src="./Doc/webUI_maintenance_de.png" alt="Wartung">
 
 ### Migration der Basisseriennummer
 
@@ -394,7 +393,7 @@ Den ESP32 mit den zur CC1101-Verdrahtung passenden GPIO-Einstellungen einrichten
 
 Nach dem Update die auf dem **alten Jarolift_MQTT-Controller** eingestellte Basisseriennummer am ESP32 unter **Einstellungen → Gerät → JAROLIFT** manuell eintragen. Bis zu sechs Hex-Ziffern ohne `0x` verwenden, zum Beispiel `12DEAF`. Die automatische Umrechnung beim Update erhält die zuvor vom ESP32 verwendeten Funkseriennummern. Die Übernahme der Jarolift_MQTT-Funkidentität erfordert diesen manuellen Schritt. Siehe [Migration der Basisseriennummer](#migration-der-basisseriennummer).
 
-Falls sich die alte Basisseriennummer nicht ablesen lässt, am alten Controller einen einzelnen AUF-Befehl für **Kanal 0** auslösen und die vollständige Funkseriennummer im Logbuch des ESP32 ablesen. `0x` und die letzte Hex-Ziffer entfernen (bei Kanal 0 die `0`). Dann die führenden Nullen so anpassen, dass sechs Hex-Ziffern übrig bleiben. Bei der empfangenen Seriennummer `0x012DEAF0` lautet die einzutragende Basisseriennummer `12DEAF`.
+Falls sich die alte Basisseriennummer nicht ablesen lässt, am alten Controller einen einzelnen AUF-Befehl für **Kanal 0** auslösen und die vollständige Funkseriennummer unter **Diagnose → Systemlog** ablesen. `0x` und die letzte Hex-Ziffer entfernen (bei Kanal 0 die `0`). Dann die führenden Nullen so anpassen, dass sechs Hex-Ziffern übrig bleiben. Bei der empfangenen Seriennummer `0x012DEAF0` lautet die einzutragende Basisseriennummer `12DEAF`.
 
 ### Den richtigen Gerätezähler finden
 
@@ -404,7 +403,7 @@ Nach dem letzten Befehl des alten Controllers dessen aktuellen Gerätezähler au
 
 Die Rollläden in derselben Kanalreihenfolge einrichten und aktivieren. Der alte Kanal `0` entspricht Kanal `1` in der ESP32-WebUI, der alte Kanal `15` entspricht Kanal `16`.
 
-Den ESP32 neu starten und im Logbuch prüfen, ob der übernommene Gerätezähler aus dem Flash geladen wurde. Dann einen bereits angelernten Rollladen mit einem Einzelbefehl testen. Falls er nicht reagiert, die Funkseriennummer für diesen Kanal, die Masterkeys und den übernommenen Zähler prüfen.
+Den ESP32 unter **Wartung** neu starten und unter **Diagnose → Systemlog** prüfen, ob der übernommene Gerätezähler aus dem Flash geladen wurde. Dann einen bereits angelernten Rollladen mit einem Einzelbefehl testen. Falls er nicht reagiert, die Funkseriennummer für diesen Kanal, die Masterkeys und den übernommenen Zähler prüfen.
 
 -----
 
@@ -412,20 +411,13 @@ Den ESP32 neu starten und im Logbuch prüfen, ob der übernommene Gerätezähler
 
 Die WebUI passt sich der Fenstergröße an und bietet auch eine mobile Darstellung.
 
-(Desktop-Version)
-![weubui_dash](Doc/webUI_shutter.png)
+Desktop-Version
 
-(Mobile Version)
+<img src="./Doc/webUI_shutter_de.png" alt="Rollladenbedienung" width="720">
 
-<img style="display: inline;
-  margin-right: 20px;
-  width: 200px;" src="./Doc/webUI_mobile_1.jpeg">
-<img style="display: inline;
-  margin-right: 20px;
-  width: 200px;" src="./Doc/webUI_mobile_3.jpeg">
-<img style="display: inline;
-  margin-right: 20px;
-  width: 200px;" src="./Doc/webUI_mobile_2.jpeg">
+Mobile Version
+
+<img src="./Doc/webUI_mobile_1_de.jpeg" alt="Mobile Kanalbedienung" width="30%"> <img src="./Doc/webUI_mobile_3_de.jpeg" alt="Mobiler Timer" width="30%"> <img src="./Doc/webUI_mobile_2_de.jpeg" alt="Mobile Funkdiagnose" width="30%">
 
 ## Kanäle
 
@@ -437,19 +429,19 @@ Bei global ausgeschalteter Positionssteuerung wird kein zusätzlicher Positionsb
 - **Kalibriert:** Eine kleine Rollladengrafik und die geschätzte Öffnung werden angezeigt, dazu Zielslider und separater Ausführen-Button. Verschieben des Sliders wählt nur den Sollwert; erst der Button startet die Fahrt.
 - **Position unbekannt:** Es wird keine gemessene Position vorgetäuscht. Mit Referenzfahrt kann trotzdem ein Prozentziel angefahren werden. Ohne Referenzfahrt zuerst eine vollständige AUF-/AB-Fahrt abwarten.
 
-<img style="width: 500px;" src="./Doc/webUI_shutter.png">
+<img src="./Doc/webUI_channels_de.png" alt="Kanalbedienung mit Positionssteuerung" width="720">
 
 ## Gruppen
 
 Konfigurierte Gruppen bieten dieselben Befehle AUF/STOP/AB/SCHATTEN für ihre ausgewählten Rollläden. Prozentziele für Gruppen werden derzeit nicht unterstützt.
 
-<img style="width: 500px;" src="./Doc/webUI_groups.png">
+<img src="./Doc/webUI_groups_de.png" alt="Rollladengruppen" width="720">
 
 ## Timer
 
 Timer steuern einzelne Rollläden oder eine Auswahl als Gruppe. Als Auslöser stehen eine feste Uhrzeit, Sonnenaufgang und Sonnenuntergang mit optionalem Zeitversatz zur Verfügung. Dazu werden Wochentage und Befehl eingestellt. Die geografische Lage wird unter **Einstellungen → Allgemein** hinterlegt. Der Rollladenauswahldialog erzeugt die Ziel-Bitmaske automatisch.
 
-<img style="width: 500px;" src="./Doc/webUI_timer.png">
+<img src="./Doc/webUI_timer_de.png" alt="Timer-Einstellungen" width="720">
 
 ## Service
 
@@ -457,7 +449,7 @@ Oben auf der Service-Seite wird der Rollladen ausgewählt. Dieselbe Auswahl gilt
 
 Das eigentliche Anlernen des Motors erfolgt unter **Einstellungen → Gerät → Rollläden**. Die Fernbedienungsregistrierung auf der Service-Seite informiert nur den ESP über eine bestehende Beziehung; sie lernt die Fernbedienung nicht am Motor an.
 
-<img style="width: 500px;" src="./Doc/webUI_service.png">
+<img src="./Doc/webUI_service_de.png" alt="Service-Bedienung" width="720">
 
 ## Positionssteuerung
 
@@ -523,9 +515,9 @@ Fernbedienungstyp, Seriennummer und Bitmaske müssen nicht manuell eingegeben we
 
 Die Liste zeigt nur Zuordnungen des ausgewählten Rollladens. **Löschen** entfernt ausschließlich diese Beziehung. Andere zugeordnete Rollläden und die echte Anlernung am Motor bleiben erhalten. Erneutes Erfassen einer bekannten Quelle ermöglicht das Ändern ihrer gemeinsamen Bezeichnung; diese gilt auch für ihre anderen zugeordneten Rollläden.
 
-<img style="width: 500px;" src="./Doc/webUI_remote_01.png">
-<img style="width: 250px;" src="./Doc/webUI_remote_02.png">
-<img style="width: 250px;" src="./Doc/webUI_remote_03.png">
+<img src="./Doc/webUI_remote_01_de.png" alt="Liste der Originalfernbedienungen" width="720">
+
+<img src="./Doc/webUI_remote_02_de.png" alt="Dialog zum Erfassen einer Fernbedienung" width="46%"> <img src="./Doc/webUI_remote_03_de.png" alt="Dialog zum Speichern einer Fernbedienung" width="46%">
 
 ### Gruppentasten und bestehende Konfigurationen
 
@@ -709,7 +701,7 @@ siehe auch die: [offizielle Dokumentation](https://www.home-assistant.io/integra
 
 Unter **Einstellungen → Integrationen → Home Assistant** werden Discovery, Discovery-Topic und Gerätename konfiguriert. MQTT muss zusätzlich unter **Integrationen → MQTT** eingerichtet und aktiviert sein.
 
-<img style="width: 500px;" src="./Doc/webUI_settings_ha.png">
+<img src="./Doc/webUI_settings_ha_de.png" alt="Home-Assistant-Einstellungen" width="720">
 
 -----
 
@@ -717,28 +709,24 @@ Unter **Einstellungen → Integrationen → Home Assistant** werden Discovery, D
 
 Zusätzlich zu mqtt gibt es weitere Kommunikationsmöglichkeiten.
 
-## WebUI-Logger
+## Systemlog und Funkdiagnose
 
-Außerdem gibt es eine Log-Funktion, mit der je nach Filter verschiedene Meldungen aufgezeichnet und über die WebUI angezeigt werden können. Dies kann für das eigene Debugging und auch für die Weiterentwicklung der Software nützlich sein.
+Das Systemlog findest du unter **Diagnose → Systemlog**. Es zeigt je nach Filter aufgezeichnete Meldungen und speichert bis zu **200 Einträge**.
 
-<img style="width: 500px;" src="./Doc/webUI_logger.png">
+Unter **Diagnose → Funkdiagnose** die Aufzeichnung starten und eine Taste der Fernbedienung drücken. Der Rollladen kann sich dabei bewegen. Die Anzeige zeigt die vollständige Funkseriennummer, die Taste (UP, DOWN, STOP), die empfangene 16-Bit-Quellmaske in Binär- und Hexadezimalform sowie die Empfangsstärke in dBm, sofern ein Messwert vorliegt. Das Diagramm zeigt die Impulse für Seriennummer und Taste.
 
-Das Diagnose-Logbuch speichert bis zu **200 Einträge**.
+Die Aufzeichnung endet nach zwei Minuten oder beim Verlassen der Ansicht. Das Empfangslog zeigt bis zu 128 Einträge mit dem neuesten oben. Wiederholungen stehen als Anzahl am Zeilenende. Wähle eine Zeile aus, um das Impulsdiagramm dafür zu sehen. **Kopieren** übernimmt das gesamte Log als Klartext. **JSON speichern** exportiert zusätzlich die Pulszeiten. Die Zuordnung zu einem Rollladen erfolgt unter **Service**. Der Funkempfang bestätigt keine Motorbewegung. [Mehr zur Empfangsauswertung](Doc/RF-Empfang.md)
+
+<img width="720" src="./Doc/webUI_radio_de.png" alt="Funkdiagnose mit Beispieldaten">
 
 ## Absturzdiagnose
 
-Unter **Einstellungen → Zugriff & Wartung → Absturzdiagnose** lässt sich ein gespeicherter Bericht mit dem
-Service-Passwort anzeigen, herunterladen oder löschen. Hinweise zur
-Partitionstabelle und Auswertung stehen in der [Absturzdiagnose](Doc/Absturzdiagnose.md).
+Unter **Diagnose → Absturzdiagnose** lässt sich ein gespeicherter Bericht im Normalbetrieb mit dem Service-Passwort anzeigen, herunterladen oder löschen. Hinweise zur Partitionstabelle und Auswertung stehen in der [Absturzdiagnose](Doc/Absturzdiagnose.md). Der Neustart ist unter **Wartung** erreichbar; die Zuordnung von Originalfernbedienungen bleibt auf **Service**.
 
 ## Telnet
 
-Telnet bietet Diagnose- und Steuerbefehle; `help` zeigt die verfügbaren Befehle an. Unter **Einstellungen → Zugriff & Wartung → Service-Zugänge** ein Service-Passwort setzen und Telnet ausdrücklich aktivieren. Ohne Service-Passwort bleibt Telnet im Normalbetrieb aus, unabhängig vom WebUI-Passwort.
+Telnet bietet Diagnose- und Steuerbefehle; `help` zeigt die verfügbaren Befehle an. Unter **Einstellungen → Zugriff & Sicherheit → Service-Zugänge** ein Service-Passwort setzen und Telnet ausdrücklich aktivieren. Ohne Service-Passwort bleibt Telnet im Normalbetrieb aus, unabhängig vom WebUI-Passwort.
 
 Mit `telnet <IP-Adresse-des-ESP>` verbinden und am Passwortprompt das Service-Passwort eingeben. Ein Benutzername wird nicht benötigt. Ein falsches Passwort trennt die Verbindung; jede neue Verbindung erfordert erneut eine Anmeldung. Für den Setup-Mode gelten die Regeln unter [Zugänge und Passwörter](#zugänge-und-passwörter).
 
 <img style="width: 500px;" src="./Doc/webUI_telnet.png">
-
-## Mitwirkende
-
-- Juan Ibiapina hat den Fehler bei der Positionssteuerung gemeldet, korrigiert und die Korrektur an TDEF-Motoren getestet. [GitHub-Profil](https://github.com/juanibiapina) · [PR #97](https://github.com/dewenni/ESP32-Jarolift-Controller/pull/97)

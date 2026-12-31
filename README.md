@@ -37,7 +37,7 @@ I develop and maintain this project in my spare time. If you find it useful, con
 
 Controlling Jarolift(TM) TDEF 433MHz radio shutters via **ESP32** and **CC1101** Transceiver Module in asynchronous mode.
 
-<img style="width: 700px;" src="./Doc/webUI_shutter.png">
+<img src="./Doc/webUI_shutter.png" alt="Shutter controls" width="720">
 
 ## Features
 
@@ -88,6 +88,7 @@ The project home is here: [Project Home](http://www.bastelbudenbuben.de/2017/04/
 # Table of Contents
 
 - [Hardware](#hardware)
+  - [RF-Gateway-433](#rf-gateway-433)
   - [ESP32](#esp32)
   - [CC1101 433Mhz](#cc1101-433mhz)
   - [Optional: Ethernet Module W5500](#optional-ethernet-module-w5500)
@@ -114,18 +115,20 @@ The project home is here: [Project Home](http://www.bastelbudenbuben.de/2017/04/
   - [Status](#status)
   - [Home Assistant](#home-assistant)
 - [Optional Communication](#optional-communication)
-  - [WebUI-Logger](#webui-logger)
+  - [System log and radio diagnostics](#system-log-and-radio-diagnostics)
   - [Telnet](#telnet)
 
 -----
 
 # Hardware
 
-you can find working setups from users of this project here: [working setups](https://github.com/dewenni/ESP32-Jarolift-Controller/discussions/34)
+See [working setups](https://github.com/dewenni/ESP32-Jarolift-Controller/discussions/34) shared by other users.
 
-The **RF-Gateway-433** is a custom ESP32-S3 board for the Jarolift Controller
-with Ethernet, a 433 MHz radio module and a matching enclosure.
-[RF-Gateway-433 introduction](https://github.com/dewenni/ESP32-Jarolift-Controller/discussions/100)
+## RF-Gateway-433
+
+The [RF-Gateway-433](https://github.com/dewenni/ESP32-Jarolift-Controller/discussions/100) is a custom board for the Jarolift Controller. It combines an ESP32-S3 with Ethernet and a 433 MHz radio module.
+
+<img src="./Doc/RF_Gateway_433_Case.png" alt="RF-Gateway-433 in its enclosure with an external antenna" width="48%"> <img src="./Doc/RF_Gateway_433_board.png" alt="RF-Gateway-433 board with Ethernet port and radio module" width="48%">
 
 ## ESP32
 
@@ -174,10 +177,6 @@ a standard SPI GPIO configuration is:
 <img style="width: 500px;" src="./Doc/hw_1.png">
 
 example with ESP32-Mini and CC1101
-
-<img style="width: 500px;" src="./Doc/hw_2.png">
-
-example for direct replacement with ESP32-Mini and the custom board from M. Maywald
 
 ## Optional: Ethernet Module W5500
 
@@ -239,21 +238,21 @@ for Mac it is hard to find a tool with a graphical UI, but you can simple use th
 
 ### local Web OTA-Update
 
-Open **Tools → Firmware update → Local file**, select the OTA binary for your ESP variant and click **Install file**. For an ESP32, the release file is named `esp32_jarolift_ota_vX.Y.Z.bin`; other chip variants have their own prefix. Use the OTA file, not the complete `*_flash_*` image used for initial installation. Upload progress and the result appear on the Tools page.
+Open **Maintenance → Firmware update → Local file**, select the OTA binary for your ESP variant and click **Install file**. For an ESP32, the release file is named `esp32_jarolift_ota_vX.Y.Z.bin`; other chip variants have their own prefix. Use the OTA file, not the complete `*_flash_*` image used for initial installation. Upload progress and the result appear under Maintenance.
 
-<img style="width: 500px;" src="./Doc/webUI_local_ota.gif">
+<img width="720" src="./Doc/webUI_local_ota_en.png" alt="Local update with simulated progress at 59%">
 
 ### GitHub OTA-Update
 
-Open **Tools → Firmware update → From GitHub** and click **Check GitHub version**. The installed version, latest published release and availability of a matching OTA file are displayed directly on this page. A separate installation button appears when an installable release is found; checking alone does not start an update. Older releases are explicitly marked as a downgrade and require confirmation.
+Open **Maintenance → Firmware update → From GitHub** and click **Check GitHub version**. The installed version, latest published release and availability of a matching OTA file are displayed directly on this page. A separate installation button appears when an installable release is found; checking alone does not start an update. Older releases are explicitly marked as a downgrade and require confirmation.
 
-Select the version number to read the release notes. When you open the WebUI, your browser checks GitHub directly for the latest public release and caches the result locally for six hours. **Check again** refreshes it immediately. An amber dot appears only when a newer version is available. **Go to update tools** opens the Tools page, where you can start the installation yourself.
+Select the version number to read the release notes. When you open the WebUI, your browser checks GitHub directly for the latest public release and caches the result locally for six hours. **Check again** refreshes it immediately. An amber dot appears only when a newer version is available. **Go to maintenance** opens Maintenance, where you can start the installation yourself.
 
-<img style="width: 500px;" src="./Doc/webUI_github_ota.gif">
+<img width="720" src="./Doc/webUI_github_ota_en.png" alt="GitHub update with simulated progress at 73%">
 
 ### PlatformIO OTA-Update
 
-Wireless uploads via ArduinoOTA use the **service password**, independently of WebUI authentication. Set it under **Settings → Access & maintenance → Service access**. In normal operation, an empty service password disables ArduinoOTA; there is no default-password fallback.
+Wireless uploads via ArduinoOTA use the **service password**, independently of WebUI authentication. Set it under **Settings → Access & security → Service access**. In normal operation, an empty service password disables ArduinoOTA; there is no default-password fallback.
 
 In `platformio.ini`, use the appropriate environment and set:
 
@@ -279,7 +278,7 @@ Configure the network, save the settings and restart for normal operation.
 
 ## Access and passwords
 
-WebUI access and service access are configured separately under **Settings → Access & maintenance**:
+WebUI access and service access are configured separately under **Settings → Access & security**:
 
 | Access | Normal operation | Setup Mode |
 | --- | --- | --- |
@@ -300,7 +299,7 @@ Settings are organised into five categories. Within a category, expand the secti
 | **Network** | WiFi credentials, optional fixed access point (BSSID), IP configuration and Ethernet/W5500 configuration. GPIO assignment is under Device. |
 | **Integrations** | MQTT broker/topic/credentials, Home Assistant discovery and homee. Home Assistant discovery requires MQTT to be configured and enabled. |
 | **Device** | Global positioning switch, JAROLIFT protocol settings, shutters, groups and GPIO assignment including W5500, the board preset and status LED. Configure controller serial/master keys, device counter and learning method here; enable and name shutters, pair motors and define groups. |
-| **Access & maintenance** | Optional WebUI authentication and the separate service password with the Telnet enable switch. See [Access and passwords](#access-and-passwords). |
+| **Access & security** | Optional WebUI authentication and the separate service password with the Telnet enable switch. See [Access and passwords](#access-and-passwords). |
 
 WiFi offers separate search buttons for **SSID** and **access point/BSSID**. Select a detected entry in the dialog or enter a hidden SSID manually. Leaving BSSID empty allows automatic access-point selection. A fixed BSSID binds the connection to that access point; changing the SSID clears the previous BSSID.
 
@@ -328,11 +327,11 @@ or motor response. Older configurations retain the single-colour setup indicator
 `-1` disables an LED output. ROM output may briefly light the red LED at power-on.
 The S3 build uses USB CDC for serial diagnostics, keeping UART0 GPIO43/44 free.
 
-<img style="width: 700px;" src="./Doc/webUI_settings.png">
+<img src="./Doc/webUI_settings.png" alt="WebUI settings" width="720">
 
 ## Config Import and Export
 
-Under **Tools → Configuration**, view, export or import `config.json`. The selected import file may have any name; it is always stored as `config.json`. Valid JSON with the project's section is checked before replacement. The device restarts automatically after a successful import or restore.
+Under **Maintenance → Configuration**, view, export or import `config.json`. The selected import file may have any name; it is always stored as `config.json`. Valid JSON with the project's section is checked before replacement. The device restarts automatically after a successful import or restore.
 
 **Backup on device** copies the already saved configuration to `config_backup.json`. Restoring replaces the current configuration and keeps the backup. Both files show their last save time, or “Time unknown” if no valid device time was available. Write or space errors preserve the previous destination file.
 
@@ -340,7 +339,7 @@ Use **Export backup** to download the saved snapshot as `config_backup.json` wit
 
 The local backup uses the same flash and does not replace exporting a copy to a computer. It contains credentials and covers configuration only, not separately stored counters or history. Treat exported files as private and do not publish them unredacted.
 
-<img style="width: 500px;" src="./Doc/webUI_tools.png">
+<img width="720" src="./Doc/webUI_maintenance_en.png" alt="Maintenance">
 
 ### Base serial migration
 
@@ -393,7 +392,7 @@ Set up the ESP32 with the GPIO assignments for its CC1101 wiring. Restart the ES
 
 After updating, manually enter the base serial configured on the **old Jarolift_MQTT controller** under **Settings → Device → JAROLIFT** on the ESP32. Use up to six hex digits without `0x`, for example `12DEAF`. The automatic conversion on update preserves the radio serials already used by the ESP32. Transferring the Jarolift_MQTT radio identity requires this manual step. See [Base serial migration](#base-serial-migration).
 
-If you cannot read the old base serial, send an individual UP command on **channel 0** from the old controller and read its full radio serial in the ESP32 Logger. Remove `0x` and the last hex digit (the `0` for channel 0), then adjust the leading zeros to get six hex digits. For a received serial of `0x012DEAF0`, enter `12DEAF` as the base serial.
+If you cannot read the old base serial, send an individual UP command on **channel 0** from the old controller and read its full radio serial in **Diagnostics → System log**. Remove `0x` and the last hex digit (the `0` for channel 0), then adjust the leading zeros to get six hex digits. For a received serial of `0x012DEAF0`, enter `12DEAF` as the base serial.
 
 ### Get the right Device Counter
 
@@ -403,7 +402,7 @@ After the last command from the old controller, read its current device counter 
 
 Set up and enable the shutters in the same channel order. Old channel `0` corresponds to channel `1` in the ESP32 WebUI, up to old channel `15` on ESP32 channel `16`.
 
-Restart the ESP32 and check in the Logger that it loaded the transferred device counter from flash. Then test one previously paired shutter with an individual command. If it does not respond, verify the radio serial for that channel, the master keys and the transferred counter before proceeding.
+Restart the ESP32 and check in **Diagnostics → System log** that it loaded the transferred device counter from flash. Then test one previously paired shutter with an individual command. If it does not respond, verify the radio serial for that channel, the master keys and the transferred counter before proceeding.
 
 -----
 
@@ -411,20 +410,13 @@ Restart the ESP32 and check in the Logger that it loaded the transferred device 
 
 The WebUI is responsive and also offers a mobile layout.
 
-(Desktop Version)
-![weubui_dash](Doc/webUI_shutter.png)
+Desktop version
 
-(Mobile Version)
+<img src="./Doc/webUI_shutter.png" alt="Shutter controls" width="720">
 
-<img style="display: inline;
-  margin-right: 20px;
-  width: 200px;" src="./Doc/webUI_mobile_1.jpeg">
-<img style="display: inline;
-  margin-right: 20px;
-  width: 200px;" src="./Doc/webUI_mobile_3.jpeg">
-<img style="display: inline;
-  margin-right: 20px;
-  width: 200px;" src="./Doc/webUI_mobile_2.jpeg">
+Mobile version
+
+<img src="./Doc/webUI_mobile_1.jpeg" alt="Mobile channel controls" width="30%"> <img src="./Doc/webUI_mobile_3.jpeg" alt="Mobile timer" width="30%"> <img src="./Doc/webUI_mobile_2.jpeg" alt="Mobile radio diagnostics" width="30%">
 
 ## Channels
 
@@ -436,19 +428,19 @@ With positioning disabled globally, the additional position section is hidden. W
 - **Calibrated:** a small shutter graphic and estimated opening are shown, together with a target slider and a separate execute button. Moving the slider selects a target; only pressing the execute button starts the movement.
 - **Position unknown:** no measured position is implied. With referencing enabled, a percentage target can still be requested. Without referencing, first allow a full UP/DOWN run to complete.
 
-<img style="width: 500px;" src="./Doc/webUI_shutter.png">
+<img src="./Doc/webUI_channels.png" alt="Channel controls with position setting" width="720">
 
 ## Groups
 
 Configured groups offer the same UP/STOP/DOWN/SHADE commands for their selected shutters. Percentage targets for groups are not currently supported.
 
-<img style="width: 500px;" src="./Doc/webUI_groups.png">
+<img src="./Doc/webUI_groups.png" alt="Shutter groups" width="720">
 
 ## Timer
 
 Timers control an individual shutter or a group of shutters. Choose a fixed time, sunrise or sunset, optionally with an offset, plus weekdays and the command. Geographic coordinates are configured under **Settings → General**. The shutter-selection dialog creates the target bitmask automatically.
 
-<img style="width: 500px;" src="./Doc/webUI_timer.png">
+<img src="./Doc/webUI_timer.png" alt="Timer settings" width="720">
 
 
 ## Service
@@ -457,7 +449,7 @@ Select the shutter at the top of the Service page. The same selection is used fo
 
 Motor pairing is configured under **Settings → Device → Shutters**. Registering an original remote on Service only tells the ESP about an existing motor/remote relationship; it does not pair the remote with the motor.
 
-<img style="width: 500px;" src="./Doc/webUI_service.png">
+<img src="./Doc/webUI_service.png" alt="Service controls" width="720">
 
 ## Percentage positioning
 
@@ -523,8 +515,9 @@ No remote model, serial number or bitmask needs to be entered manually. The sour
 
 The list shows only associations for the selected shutter. **Delete** removes only that relationship, leaving associations to other shutters and real motor pairing intact. Capturing an existing source again allows its shared name to be changed; that name is also used for its other assigned shutters.
 
-<img style="width: 500px;" src="./Doc/webUI_remote_01.png"> 
-<img style="width: 250px;" src="./Doc/webUI_remote_02.png"> <img style="width: 250px;" src="./Doc/webUI_remote_03.png">
+<img src="./Doc/webUI_remote_01.png" alt="Original remote list" width="720">
+
+<img src="./Doc/webUI_remote_02.png" alt="Remote capture dialog" width="46%"> <img src="./Doc/webUI_remote_03.png" alt="Remote save dialog" width="46%">
 
 ### Group buttons and existing configurations
 
@@ -708,7 +701,7 @@ see also the official documentation: <https://www.home-assistant.io/integrations
 
 Under **Settings → Integrations → Home Assistant**, enable discovery and configure the discovery topic and device name. MQTT must also be enabled and configured under **Integrations → MQTT**.
 
-<img style="width: 500px;" src="./Doc/webUI_settings_ha.png">
+<img src="./Doc/webUI_settings_ha.png" alt="Home Assistant settings" width="720">
 
 -----
 
@@ -716,28 +709,24 @@ Under **Settings → Integrations → Home Assistant**, enable discovery and con
 
 in addition to mqtt there are more communication options.
 
-## WebUI-Logger
+## System log and radio diagnostics
 
-There is also a log function with which you can record various messages depending on the filter and display them via the WebUI. This can be useful for your own debugging and also for the further development of the software.
+Open **Diagnostics → System log** to view recorded messages by filter. The system log retains up to **200 entries**.
 
-<img style="width: 500px;" src="./Doc/webUI_logger.png">
+Open **Diagnostics → Radio diagnostics**, start recording and press a remote button. The shutter may move. The view shows the full radio serial number, the button (UP, DOWN, STOP), the received 16-bit source mask in binary and hexadecimal and signal strength in dBm when available. The chart shows the pulses for the serial number and button.
 
-The diagnostic log retains up to **200 entries**.
+Recording stops after two minutes or when you leave this view. The reception log shows up to 128 entries, newest first. The count at the end of each row includes repeated frames. Select a row to inspect its pulse trace. **Copy** copies the entire log as plain text. **Save JSON** also includes pulse timings. Assign remotes under **Service**. Reception alone cannot confirm that a motor moved.
+
+<img width="720" src="./Doc/webUI_radio_en.png" alt="Radio diagnostics with sample data">
 
 ## Crash diagnostics
 
-Open **Settings → Access & maintenance → Crash diagnostics** to view the saved report, download it or
-delete it using the service password. See the [crash diagnostics guide](Doc/Absturzdiagnose.md)
-for partition requirements and matching firmware ELF archives.
+Open **Diagnostics → Crash diagnostics** to view, download or delete a saved report in normal operation using the service password. See the [crash diagnostics guide](Doc/Absturzdiagnose.md) for partition requirements and matching firmware ELF archives. Restart is available under **Maintenance**. Original remote associations remain under **Service**.
 
 ## Telnet
 
-Telnet provides diagnostic and control commands; `help` lists the available commands. Under **Settings → Access & maintenance → Service access**, set a service password and explicitly enable Telnet. Without a service password, Telnet stays disabled in normal operation, independently of the WebUI password.
+Telnet provides diagnostic and control commands; `help` lists the available commands. Under **Settings → Access & security → Service access**, set a service password and explicitly enable Telnet. Without a service password, Telnet stays disabled in normal operation, independently of the WebUI password.
 
 Connect with `telnet <ESP-IP-address>` and enter the service password at the password prompt. No username is required. An incorrect password disconnects the client; each new connection requires authentication again. Setup Mode follows the rules under [Access and passwords](#access-and-passwords).
 
 <img style="width: 500px;" src="./Doc/webUI_telnet.png">
-
-## Contributors
-
-- Juan Ibiapina reported, fixed and tested the per-channel positioning issue on TDEF motors. [GitHub profile](https://github.com/juanibiapina) · [PR #97](https://github.com/dewenni/ESP32-Jarolift-Controller/pull/97)
