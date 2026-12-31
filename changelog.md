@@ -1,3 +1,16 @@
+# v2.3.0
+
+- [FEATURE] Inspect received remote frames under Diagnostics → Radio diagnostics, including unmapped remotes. Show the serial number, button, 16-bit source mask, pulse trace and measured RSSI when available.
+- [FEATURE] Keep up to 128 reception log entries in the browser, group repeated frames and let users inspect individual entries, copy plain text or export JSON with pulse timings. Stop capture after two minutes or when leaving the view.
+- [CHANGE] Group the system log, radio diagnostics and crash diagnostics under Diagnostics. Pause system logging with the Off level while retaining previous entries. Keep calibration and remote mappings under Service.
+- [CHANGE] Replace Tools with Maintenance and bring firmware updates, configuration backups, restore and ESP restart together. Show update progress in amber and prevent overlapping browser update actions.
+- [FEATURE] Show GitHub release notes and update availability from the version number in the WebUI. Cache the browser check for six hours and allow a manual refresh.
+- [FIX] Track local OTA progress on flash writes, guard against timeout races and restore the watchdog only once per upload. Check the selected boot partition before reporting success.
+- [BUILD] Use ESP_Git_OTA v0.0.4 for release metadata and pin EspStrUtil v1.1.1 for reproducible builds.
+- [DOCS] Refresh German and English desktop and mobile screenshots, document the RF-Gateway-433 hardware and clarify remote registration.
+
+---
+
 # v2.2.0
 
 - [FIX] Send automatic positioning starts and STOPs using each channel’s paired serial number. Schedule radio transmissions around STOP deadlines and measure travel from each channel’s first successful transmission (#97).
