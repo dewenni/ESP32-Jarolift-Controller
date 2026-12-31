@@ -9,6 +9,7 @@ uint16_t jaroGetDevCnt();
 
 void jaroliftSetup();
 void jaroliftCyclic();
+void radioDiagnosticsCommand(uint32_t clientId, const char *value);
 
 enum JaroCmdType { CMD_UP, CMD_DOWN, CMD_STOP, CMD_SET_SHADE, CMD_SHADE };
 enum JaroCmdGrpType { CMD_GRP_UP, CMD_GRP_DOWN, CMD_GRP_STOP, CMD_GRP_SHADE };

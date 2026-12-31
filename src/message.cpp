@@ -27,6 +27,7 @@ struct PendingLogLine {
 };
 static PendingLogLine pendingLogLines[4];
 static unsigned nextPendingLogLine = 0;
+static bool logRecording = true;
 esp_log_level_t logLevel = ESP_LOG_INFO;
 
 static muTimer checkHeapTimer = muTimer();
@@ -162,6 +163,10 @@ static void storeLogLine(const char *message, const char *timestamp) {
 
 static void captureLogFragment(const char *fragment, TaskHandle_t task, const char *timestamp) {
   portENTER_CRITICAL(&logMux);
+  if (!logRecording) {
+    portEXIT_CRITICAL(&logMux);
+    return;
+  }
   PendingLogLine *line = nullptr;
   for (auto &pending : pendingLogLines) {
     if (pending.task == task) { line = &pending; break; }
@@ -246,6 +251,15 @@ void clearLogBuffer() {
   portEXIT_CRITICAL(&logMux);
 }
 
+void setLogRecording(bool enabled) {
+  portENTER_CRITICAL(&logMux);
+  logRecording = enabled;
+  if (!enabled) {
+    for (auto &pending : pendingLogLines) pending = PendingLogLine{};
+  }
+  portEXIT_CRITICAL(&logMux);
+}
+
 uint32_t logRevision() {
   portENTER_CRITICAL(&logMux);
   const uint32_t revision = logData.revision;
@@ -278,7 +292,7 @@ void readLogBatch(bool full, uint32_t cursor, LogBatch &batch) {
 void addLogBuffer(const char *message) {
   const char *timestamp = EspStrUtil::getDateTimeString();
   portENTER_CRITICAL(&logMux);
-  storeLogLine(message, timestamp);
+  if (logRecording) storeLogLine(message, timestamp);
   portEXIT_CRITICAL(&logMux);
 }
 

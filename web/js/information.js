@@ -25,7 +25,7 @@ function initInformationPages() {
       const connected = /^(verbunden|connected)$/.test(value);
       const disabled = (enabled && !enabled.checked) || (disabledSource && /^(inaktiv|inactive)$/.test(disabledSource.textContent.trim().toLowerCase()));
       cell.classList.toggle('is-active', type === 'number' ? value !== '' && Number(value) > 0 : type === 'on' && /^(ein|on)$/.test(value));
-      cell.classList.toggle('is-error', (type === 'error' && /^(fehler|error)$/.test(value)) || (type === 'alarm' && value.includes('>>') && !value.includes('<<')));
+      cell.classList.toggle('is-error', (type === 'error' && /^(fehler|error)$/.test(value)));
       cell.classList.toggle('is-connected', type === 'connection' && connected);
       cell.classList.toggle('is-disconnected', type === 'connection' && !disabled && /^(nicht verbunden|not connected)$/.test(value));
     };
@@ -61,4 +61,55 @@ function initInformationPages() {
       }
     });
   });
+}
+
+function initDiagnostics() {
+  const page = document.getElementById('tab10');
+  const log = document.getElementById('p10_log_view');
+  const radio = document.getElementById('rx_panel');
+  const crash = document.getElementById('p12_crash_panel');
+  const buttons = page.querySelectorAll('[data-diagnostic]');
+  const refreshCrash = initCrashDiagnostics();
+  const stopCapture = initRadioDiagnostics();
+  function updateVisibility() {
+    const active = page.classList.contains('active');
+    log.classList.toggle('active', active && !log.hidden);
+    if (!active || radio.hidden) stopCapture();
+    if (active && !crash.hidden) refreshCrash();
+  }
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      const key = button.dataset.diagnostic;
+      for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
+      log.hidden = key !== '0';
+      radio.hidden = key !== '1';
+      crash.hidden = key !== 'crash';
+      updateVisibility();
+    });
+  }
+  new MutationObserver(updateVisibility).observe(page, { attributes: true, attributeFilter: ['class'] });
+  updateVisibility();
+}
+
+function initRestartActions() {
+  const settings = document.getElementById('tab12');
+  const shortcut = document.getElementById('settings_restart');
+  settings.addEventListener('change', event => {
+    if (event.target.matches('[id^="cfg_gpio_"], [id^="cfg_wifi_"], [id^="cfg_eth_"]')) shortcut.hidden = false;
+  });
+  window.addEventListener('webui:message', ({ detail }) => {
+    if (detail.type === 'gpioSettings' && detail.result === 'applied') shortcut.hidden = false;
+  });
+  const actions = document.querySelectorAll('.restart-actions button');
+  const enable = () => actions.forEach(action => { action.disabled = isGitHubPages(); });
+  window.addEventListener('webui:connected', enable);
+  enable();
+  for (const button of actions) {
+    button.addEventListener('click', () => {
+      const lang = document.getElementById('cfg_lang').value === '1' ? 'en' : 'de';
+      if (isGitHubPages() || button.disabled || !confirm(user_translations.restart_confirm[lang])) return;
+      for (const action of actions) action.disabled = true;
+      restartFunction();
+    });
+  }
 }

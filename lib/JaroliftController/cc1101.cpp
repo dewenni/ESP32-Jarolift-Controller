@@ -1,4 +1,5 @@
 #include <SPI.h>
+#include <driver/gpio.h>
 
 /**
  * Copyright (c) 2011 panStamp <contact@panstamp.com>
@@ -185,6 +186,25 @@ byte CC1101::readReg(byte regAddr, byte regType) {
   cc1101_Deselect();        // Deselect CC1101
 
   return val;
+}
+
+// Single sample during active RX. Bound the wait instead of sleeping for
+// 10 ms in the control loop. Never called by the edge interrupt.
+bool CC1101::sampleRssi(int16_t &dbm) {
+  if (!cc1101_Select()) return false;
+  const uint32_t start = micros();
+  while (gpio_get_level(static_cast<gpio_num_t>(gpio_miso))) {
+    if (uint32_t(micros() - start) >= 100) {
+      cc1101_Deselect();
+      return false;
+    }
+  }
+  const uint8_t status = SPI.transfer(CC1101_RSSI | CC1101_STATUS_REGISTER);
+  const int8_t raw = static_cast<int8_t>(SPI.transfer(0));
+  cc1101_Deselect();
+  if ((status & 0xf0) != 0x10) return false; // chip ready, RX state
+  dbm = raw / 2 - 74;
+  return true;
 }
 
 /**

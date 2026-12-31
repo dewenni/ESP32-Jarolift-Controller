@@ -1,9 +1,11 @@
 #include <LittleFS.h>
 #include <Update.h>
+#include <esp_ota_ops.h>
 #include <atomic>
 #include <basics.h>
 #include <crashDiagnostics.h>
 #include <language.h>
+#include <jarolift.h>
 #include <message.h>
 #include <webUI.h>
 #include <shutterPosition.h>
@@ -64,13 +66,6 @@ static bool dequeueWebCallback(WebCallbackMessage &msg) {
   return available;
 }
 
-// Only browser uploads participate in this timeout, never other OTA paths.
-static constexpr uint32_t OTA_STALL_TIMEOUT = 60000;
-static std::atomic<bool> webOtaActive{false};
-static std::atomic<bool> webOtaRestoreWdt{false};
-static std::atomic<uint32_t> webOtaLastActivity{0};
-static size_t webOtaLastProgress = 0;
-
 static auto &wdt = EspSysUtil::Wdt::getInstance();
 static auto &ota = EspSysUtil::OTA::getInstance();
 
@@ -79,59 +74,72 @@ void applyWebAccessSettings() {
   webUI.setAuthentication(setupMode || config.auth.enable);
 }
 
-static void handleWebOta(EspWebUI::otaStatus otaState, const char *msg) {
-  switch (otaState) {
-  case EspWebUI::OTA_BEGIN:
-    webOtaRestoreWdt = wdt.isActive();
-    webOtaLastActivity = millis();
-    ota.setActive(true);
-    wdt.disable();
-    webOtaActive = true;
-    break;
-  case EspWebUI::OTA_PROGRESS:
-    webOtaLastActivity = millis();
-    webUI.wsUpdateOTAprogress(msg);
-    break;
-  case EspWebUI::OTA_FINISH:
-    webOtaActive = false;
-    ota.setActive(false);
-    if (webOtaRestoreWdt.exchange(false))
-      wdt.enable();
+// AsyncTCP reports progress while the loop checks for abandoned browser uploads.
+// One atomic value lets only the current upload claim completion or timeout.
+static constexpr uint32_t OTA_STALL_TIMEOUT = 60000;
+static std::atomic<uint32_t> webOtaLastActivity{0};
+static bool webOtaRestoreWdt = false;
+
+static uint32_t webOtaTimestamp() {
+  const uint32_t now = millis();
+  return now ? now : UINT32_MAX; // Zero means idle, including at millis() rollover.
+}
+
+static void webOtaProgress(size_t, size_t) {
+  // Update reports each flash block, even if the displayed percentage is unchanged.
+  // Do not start a timeout for ArduinoOTA or GitHub updates.
+  uint32_t last = webOtaLastActivity.load();
+  if (last) webOtaLastActivity.compare_exchange_strong(last, webOtaTimestamp());
+}
+
+static bool firmwareUpdateSelected() {
+  const auto *running = esp_ota_get_running_partition(), *boot = esp_ota_get_boot_partition();
+  return running && boot && running->address != boot->address;
+}
+
+static void finishWebOta(const char *error) {
+  ota.setActive(false);
+  if (webOtaRestoreWdt) wdt.enable();
+  if (error) {
+    ESP_LOGE(TAG, "Web OTA failed: %s", error);
+    webUI.wsUpdateWebText("p00_ota_upd_err", error, false);
+    webUI.wsUpdateWebDialog("ota_update_failed_dialog", "open");
+  } else {
     webUI.wsUpdateOTAprogress("100");
     webUI.wsUpdateWebDialog("ota_update_done_dialog", "open");
+  }
+}
+
+static void handleWebOta(EspWebUI::otaStatus state, const char *msg) {
+  switch (state) {
+  case EspWebUI::OTA_BEGIN:
+    ota.setActive(true);
+    webOtaRestoreWdt = wdt.isActive();
+    if (webOtaRestoreWdt) wdt.disable();
+    webOtaLastActivity = webOtaTimestamp();
+    break;
+  case EspWebUI::OTA_PROGRESS:
+    if (webOtaLastActivity.load()) webUI.wsUpdateOTAprogress(msg);
+    break;
+  case EspWebUI::OTA_FINISH:
+    if (webOtaLastActivity.exchange(0))
+      finishWebOta(firmwareUpdateSelected() ? nullptr : "OTA boot partition unchanged");
     break;
   case EspWebUI::OTA_ERROR:
-    webOtaActive = false;
-    ota.setActive(false);
-    if (webOtaRestoreWdt.exchange(false))
-      wdt.enable();
-    webUI.wsUpdateWebText("p00_ota_upd_err", msg, false);
-    webUI.wsUpdateWebDialog("ota_update_failed_dialog", "open");
+    // EspWebUI can report the same error for every remaining upload chunk.
+    if (webOtaLastActivity.exchange(0)) finishWebOta(msg);
     break;
   }
 }
 
 static void checkWebOtaTimeout() {
-  if (webOtaActive) {
-    // EspWebUI reports whole-percent progress only. Observe bytes as well so
-    // a slow upload that is still making progress is not mistaken for a stall.
-    const size_t progress = Update.progress();
-    if (progress != webOtaLastProgress) {
-      webOtaLastProgress = progress;
-      webOtaLastActivity = millis();
-    }
-    if (static_cast<uint32_t>(millis() - webOtaLastActivity.load()) > OTA_STALL_TIMEOUT &&
-        webOtaActive.exchange(false)) {
-      ESP_LOGE(TAG, "Web OTA stalled - aborting upload");
-      Update.abort();
-      ota.setActive(false);
-      if (webOtaRestoreWdt.exchange(false))
-        wdt.enable();
-      webUI.wsUpdateWebText("p00_ota_upd_err", "upload aborted (timeout)", false);
-      webUI.wsUpdateWebDialog("ota_update_failed_dialog", "open");
-    }
-  } else {
-    webOtaLastProgress = 0;
+  // Read activity BEFORE the clock. A callback between the two reads can
+  // otherwise make unsigned elapsed time wrap. Recheck before aborting.
+  uint32_t last = webOtaLastActivity.load();
+  if (last && uint32_t(millis() - last) > OTA_STALL_TIMEOUT &&
+      webOtaLastActivity.compare_exchange_strong(last, 0)) {
+    Update.abort();
+    finishWebOta("upload aborted (timeout)");
   }
 }
 
@@ -145,7 +153,7 @@ void webUISetup() {
   webUI.setConfigFileSection("jaro");
   webUI.setCallbackConfigFileReady([]() { return !ota.isActive() && !shutterPositionBusy(); });
 
-
+  Update.onProgress(webOtaProgress);
   webUI.setCallbackOta(handleWebOta);
 
   webUI.setCallbackUpload([](EspWebUI::uploadStatus uploadState, const char *msg) {
@@ -204,6 +212,7 @@ void webUICyclic() {
   for (uint8_t i = 0; i < WEB_CALLBACK_QUEUE_LEN && !ota.isActive() && dequeueWebCallback(msg); ++i) {
     // Logger reads must not log themselves at DEBUG and start another refresh.
     if (strcmp(msg.elementID, "logger_read") == 0) webReadLogBatch(msg.clientId, msg.value);
+    else if (strcmp(msg.elementID, "radio_diagnostics") == 0) radioDiagnosticsCommand(msg.clientId, msg.value);
     else if (strcmp(msg.elementID, "crash_diagnostics") == 0) crashDiagnosticsReply(msg.clientId, msg.value);
     else webCallback(msg.elementID, msg.value);
   }

@@ -10,10 +10,6 @@ function crashDecodeChunk(message, offset, size, boot) {
 function initCrashDiagnostics() {
   const get = id => document.getElementById(id);
   const panel = get("p12_crash_panel"), status = get("p12_crash_status"), summary = get("p12_crash_summary");
-  if (isGitHubPages()) {
-    panel.hidden = true;
-    return;
-  }
   const buttons = ["info", "download", "erase"].map(name => get("p12_crash_" + name));
   // Server status keys are explicit so the translation checker can verify them.
   const states = {
@@ -29,7 +25,7 @@ function initCrashDiagnostics() {
     crash_none: user_translations.crash_none,
   };
   const text = key => (states[key] || user_translations[key])[get("cfg_lang").value === "1" ? "en" : "de"];
-  const connected = () => typeof ws !== "undefined" && ws && ws.readyState === WebSocket.OPEN;
+  const connected = () => typeof ws !== "undefined" && ws && ws.readyState === WebSocket.OPEN && !isGitHubPages();
   let state, pending, sequence = 0, busy = false, result = "";
   function render() {
     status.textContent = result ? text(result) : state ? text(state.state) + (state.size ? ` (${state.size} B)` : "") : "";
@@ -69,8 +65,10 @@ function initCrashDiagnostics() {
     catch (error) { result = error.message; }
     finally { busy = false; render(); }
   }
-  panel.addEventListener("toggle", () => { if (panel.open) refresh(); });
-  window.addEventListener("webui:connected", () => { if (panel.open) refresh(); else render(); });
+  window.addEventListener("webui:connected", () => {
+    if (!panel.hidden && document.getElementById("tab10").classList.contains("active")) refresh();
+    else render();
+  });
   get("cfg_lang").addEventListener("change", render);
   buttons.forEach((button, index) => button.addEventListener("click", async () => {
     if (busy || !connected()) return;
@@ -115,4 +113,5 @@ function initCrashDiagnostics() {
     finally { password = ""; busy = false; render(); }
   }));
   render();
+  return refresh;
 }

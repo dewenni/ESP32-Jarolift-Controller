@@ -20,6 +20,7 @@ void messageSetup();
 void messageCyclic();
 void addLogBuffer(const char *message);
 void clearLogBuffer();
+void setLogRecording(bool enabled);
 // Small, chronological copies; never send WebSocket data from the log callback.
 constexpr uint8_t LOG_BATCH_LINES = 8;
 struct LogBatch {

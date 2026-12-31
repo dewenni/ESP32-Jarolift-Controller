@@ -756,6 +756,7 @@ void configFinalCheck() {
   }
 
   // check log level
+  setLogRecording(config.log.enable);
   setLogLevel(config.log.level);
 
   statusLedSetup();

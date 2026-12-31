@@ -7,6 +7,7 @@
 #include <timer.h>
 #include <shutterPosition.h>
 #include <remoteMapping.h>
+#include <webUI.h>
 
 #define MAX_CMD 20
 #define SEND_CYCLE 500
@@ -19,6 +20,73 @@ std::queue<JaroCommand> jaroCmdQueue;
 
 JaroliftController jarolift;
 static bool radioConnected = false;
+
+// Only the loop task touches the subscriptions. History lives in each browser.
+struct RadioListener {
+  uint32_t client = 0, started = 0;
+  bool active = false;
+};
+static RadioListener listeners[WEBUI_MAX_WS_CLIENT];
+static bool recording = false;
+static constexpr uint32_t captureMs = 120000;
+
+static void updateListeners() {
+  const uint32_t now = millis();
+  recording = false;
+  for (auto &listener : listeners) {
+    if (!listener.active) continue;
+    if (uint32_t(now - listener.started) >= captureMs || !jaroRadioReady()) {
+      listener.active = false;
+      JsonDocument reply;
+      reply["type"] = "radioStatus";
+      reply["recording"] = false;
+      reply["ready"] = jaroRadioReady();
+      webUI.wsSendClient(listener.client, reply);
+    } else recording = true;
+  }
+  jarolift.enableDiagnostics(recording);
+}
+
+void radioDiagnosticsCommand(uint32_t clientId, const char *value) {
+  const bool start = !strcmp(value, "start");
+  if (!start && strcmp(value, "stop")) return;
+  RadioListener *slot = nullptr;
+  for (auto &listener : listeners) {
+    if (listener.active && listener.client == clientId) {
+      slot = &listener;
+      break;
+    }
+    if (!listener.active) slot = &listener;
+  }
+  const bool active = start && slot && jaroRadioReady();
+  if (slot) *slot = {clientId, millis(), active};
+  JsonDocument reply;
+  reply["type"] = "radioStatus";
+  reply["ready"] = jaroRadioReady();
+  reply["recording"] = active;
+  reply["duration"] = captureMs;
+  if (!webUI.wsSendClient(clientId, reply) && slot) slot->active = false;
+  updateListeners();
+}
+
+static void sendRadioFrame(uint32_t serial, uint16_t mask) {
+  JsonDocument frame;
+  frame["type"] = "radioFrame";
+  frame["ms"] = millis();
+  frame["serial"] = serial;
+  frame["mask"] = mask;
+  frame["button"] = jarolift.receivedButton();
+  frame["bits"] = jarolift.frameBits();
+  frame["syncUs"] = jarolift.syncUs();
+  frame["shortUs"] = jarolift.shortUs();
+  frame["longUs"] = jarolift.longUs();
+  if (jarolift.frameRssi()) frame["rssi"] = jarolift.frameRssi();
+  auto pulses = frame["fixedUs"].to<JsonArray>();
+  for (unsigned i = 0; i < 64; ++i) pulses.add(jarolift.fixedPulse(i));
+  for (auto &listener : listeners) {
+    if (listener.active) webUI.wsSendClient(listener.client, frame);
+  }
+}
 
 /**
  * *******************************************************************
@@ -51,6 +119,7 @@ void mqttSendPosition(uint8_t channel, int8_t position, ShutterMotion motion) {
  * @return  none
  * *******************************************************************/
 void mqttSendRemote(uint32_t serial, int8_t function, uint16_t channel) {
+  if (recording) sendRadioFrame(serial, channel);
   // Remote commands affect positioning even while MQTT is disabled/offline.
   const auto mapping=remoteMappingReceive(serial,channel,function);
   uint16_t affected=mapping.targets;
@@ -301,6 +370,7 @@ void jaroliftCyclic() {
     timerCyclic();
   }
 
+  if (recording) updateListeners();
   jarolift.loop();
 }
 bool jaroCommandsPending() { return !jaroCmdQueue.empty(); }

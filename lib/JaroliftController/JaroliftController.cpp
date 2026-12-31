@@ -504,6 +504,7 @@ void IRAM_ATTR JaroliftController::measureRxEdge() {
         finishRxFrame();
         return;
       }
+      syncId_ = syncId_ + 1;
       rxCapturing_ = true;
       pbWrite_ = 1;
       lowBuf_[0] = width;
@@ -1098,6 +1099,13 @@ void JaroliftController::processRxData() {
                  (unsigned long)rxSerial_, (unsigned long)decoded);
       return;
     }
+    if (diagnostics_) {
+      receivedButton_ = rxFunction_; // before long STOP is interpreted as SHADE
+      shortUs_ = shortMean;
+      longUs_ = longMean;
+      frameBits_ = bits;
+      if (sampledId_ != syncId_) frameRssi_ = 0;
+    }
     if (rxFunction_ == 0x4)
       steadyCount_++;
     else
@@ -1180,7 +1188,20 @@ void JaroliftController::loop() {
   if (!rxDataReady_ && rxCapturing_ && micros() - rxLastPulse_ > 3500)
     finishRxFrame();
   const bool ready = rxDataReady_;
+  // A single mid-frame reading, only for an active diagnostic session.
+  const uint32_t id = syncId_;
+  const bool sample = diagnostics_ && !ready && rxCapturing_ && sampledId_ != id &&
+                      pbWrite_ >= 12 && pbWrite_ < 50;
   portEXIT_CRITICAL(&rxMux_);
+  if (sample) {
+    int16_t dbm = 0;
+    const bool ok = cc1101_.sampleRssi(dbm);
+    portENTER_CRITICAL(&rxMux_);
+    sampledId_ = id;
+    frameRssi_ = ok && rxCapturing_ && !rxDataReady_ && syncId_ == id &&
+                 micros() - rxLastPulse_ <= 3500 ? dbm : 0;
+    portEXIT_CRITICAL(&rxMux_);
+  }
   if (ready) {
     rxLogFrame_ = !rxLogStarted_ || kqNow - rxLogMs_ >= 1000;
     if (rxLogFrame_) {

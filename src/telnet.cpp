@@ -189,13 +189,13 @@ void cmdLog(char param[MAX_PAR][MAX_CHAR]) {
     // log: disable
   } else if (!strcmp(param[1], "disable") && strlen(param[2]) == 0) {
     config.log.enable = false;
-    clearLogBuffer();
+    setLogRecording(false);
     // updateSettingsValues();
     telnet.println("disabled");
     // log enable
   } else if (!strcmp(param[1], "enable") && strlen(param[2]) == 0) {
     config.log.enable = true;
-    clearLogBuffer();
+    setLogRecording(true);
     telnet.println("enabled");
     // log: read buffer
   } else if (!strcmp(param[1], "read") && strlen(param[2]) == 0) {

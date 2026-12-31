@@ -411,6 +411,7 @@ public:
    * 	Data byte returned by the CC1101 IC
    */
   uint8_t readReg(uint8_t regAddr, uint8_t regType);
+  bool sampleRssi(int16_t &dbm);
 
   /**
    * writeReg

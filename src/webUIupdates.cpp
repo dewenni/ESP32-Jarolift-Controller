@@ -319,7 +319,8 @@ void processGitHubUpdate() {
     webUI.wsUpdateWebText("p11_git_progress", 0L, false);
     webUI.wsUpdateWebText("p11_git_state", "updating", false);
     ota.setActive(true);
-    wdt.disable();
+    const bool restoreWdt = wdt.isActive();
+    if (restoreWdt) wdt.disable();
     int result = ghStartOtaUpdate(ghLatestRelease, ghReleaseInfo.asset);
     if (result == OTA_SUCCESS) {
       webUI.wsUpdateWebText("p11_git_progress", 100L, false);
@@ -355,8 +356,7 @@ void processGitHubUpdate() {
     }
     ghFreeRelease(ghLatestRelease);
     ota.setActive(false);
-    if (!setupMode)
-      wdt.enable();
+    if (restoreWdt) wdt.enable();
   }
 }
 

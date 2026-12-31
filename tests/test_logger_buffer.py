@@ -145,13 +145,21 @@ int main() {
   assert(logData.count == 2);
   assert(strlen(logData.buffer[0]) == MAX_LOG_ENTRY - 1);
   assert(strcmp(logData.buffer[1], "[time]  I  TAG: next (keep)") == 0);
+  log("partial");
+  setLogRecording(false);
+  log("ignored\n");
+  addLogBuffer("ignored");
+  assert(logData.count == 2);
+  setLogRecording(true);
+  log("resumed\n");
+  assert(logData.count == 3 && !strcmp(logData.buffer[2], "[time]  resumed"));
   puts("PASS: actual logger buffer, all 200 rows, bounded batches, independent cursors, overwrite, clear and revision wrap.");
   puts("PASS: fragmented/colored logs, empty rows, timestamps, parentheses, concurrent tasks, bounded overflow and truncation.");
 }
 '''.replace('HEADER', header).replace('PENDING', source[
     source.index('struct PendingLogLine {'):source.index('esp_log_level_t logLevel')]
 ).replace('FUNCTIONS', '\n'.join(function(name) for name in (
-    'storeLogLine', 'captureLogFragment', 'custom_vprintf',
+    'setLogRecording', 'storeLogLine', 'captureLogFragment', 'custom_vprintf',
     'clearLogBuffer', 'logRevision', 'readLogBatch', 'addLogBuffer'))).replace('nullptr', '0')
 with tempfile.TemporaryDirectory(prefix='jarolift-logger-') as directory:
     cpp = Path(directory) / 'test.cpp'

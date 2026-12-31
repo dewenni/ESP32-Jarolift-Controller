@@ -571,13 +571,15 @@ void webCallback(const char *elementId, const char *value) {
   }
 
   // Logger
-  if (strcmp(elementId, "cfg_logger_enable") == 0) {
-    config.log.enable = EspStrUtil::stringToBool(value);
-  }
-  if (strcmp(elementId, "cfg_logger_level") == 0) {
-    config.log.level = strtoul(value, NULL, 10);
-    setLogLevel(config.log.level);
-    clearLogBuffer();
+  if (strcmp(elementId, "cfg_logger_level") == 0 && value[0] >= '0' && value[0] <= '4' && !value[1]) {
+    const uint8_t level = value[0] - '0';
+    config.log.enable = level != 0;
+    setLogRecording(config.log.enable);
+    // Off only pauses the RAM log. Keep the saved severity for Telnet and backups.
+    if (level && level != config.log.level) {
+      config.log.level = level;
+      setLogLevel(level);
+    }
   }
   if (strcmp(elementId, "cfg_logger_order") == 0) {
     config.log.order = strtoul(value, NULL, 10);

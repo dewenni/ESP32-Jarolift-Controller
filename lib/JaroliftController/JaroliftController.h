@@ -76,6 +76,21 @@ public:
   bool getCC1101State();
   uint8_t getRssi();
 
+  // Only valid inside the remote callback. Expose timings of the fixed
+  // section, never the first 32 (rolling code) bits.
+  void enableDiagnostics(bool enabled) { diagnostics_ = enabled; }
+  uint8_t receivedButton() const { return receivedButton_; }
+  int16_t frameRssi() const { return frameRssi_; }
+  uint16_t syncUs() const { return lowBuf_[0]; }
+  uint16_t shortUs() const { return shortUs_; }
+  uint16_t longUs() const { return longUs_; }
+  uint16_t frameBits() const { return frameBits_; }
+  uint16_t fixedPulse(unsigned index) const {
+    if (index >= 64) return 0;
+    const unsigned pair = 33 + index / 2;
+    return index % 2 ? lowBuf_[pair] : hiBuf_[pair];
+  }
+
 private:
   bool setChannelSerial(uint8_t channel);
 
@@ -127,6 +142,12 @@ private:
   unsigned long rxLogMs_ = 0;
   bool rxLogStarted_ = false;
   bool rxLogFrame_ = false;
+  bool diagnostics_ = false;
+  volatile uint32_t syncId_ = 0;
+  uint32_t sampledId_ = 0;
+  int16_t frameRssi_ = 0; // 0 means no in-frame sample
+  uint16_t shortUs_ = 0, longUs_ = 0;
+  uint8_t frameBits_ = 0, receivedButton_ = 0;
 
   // Hardware-Modul
   CC1101 cc1101_;

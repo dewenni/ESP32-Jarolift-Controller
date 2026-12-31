@@ -120,6 +120,7 @@ static int loadedMappingVersion = 0;
 
 bool shutterPositionBusy() { return busy; }
 void setLogLevel(uint8_t) {}
+void setLogRecording(bool) {}
 void statusLedSetup() {}
 void remoteMappingLoad(JsonVariantConst data, int version) {
   loadedMappingVersion = version;
