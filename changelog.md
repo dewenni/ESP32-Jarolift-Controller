@@ -3,6 +3,8 @@
 - [FEATURE] Inspect received remote frames under Diagnostics → Radio diagnostics, including unmapped remotes. Show the serial number, button, 16-bit source mask, pulse trace and measured RSSI when available.
 - [FEATURE] Keep up to 128 reception log entries in the browser, group repeated frames and let users inspect individual entries, copy plain text or export JSON with pulse timings. Stop capture after two minutes or when leaving the view.
 - [CHANGE] Group the system log, radio diagnostics and crash diagnostics under Diagnostics. Pause system logging with the Off level while retaining previous entries. Keep calibration and remote mappings under Service.
+- [IMPROVE] Show compact system log timestamps as `DD.MM HH:MM:SS` and save 4,000 bytes of RAM while retaining 200 entries.
+- [FIX] Return all 200 entries in chronological order when reading a full system log over Telnet.
 - [CHANGE] Replace Tools with Maintenance and bring firmware updates, configuration backups, restore and ESP restart together. Show update progress in amber and prevent overlapping browser update actions.
 - [FEATURE] Show GitHub release notes and update availability from the version number in the WebUI. Cache the browser check for six hours and allow a manual refresh.
 - [FIX] Track local OTA progress on flash writes, guard against timeout races and restore the watchdog only once per upload. Check the selected boot partition before reporting success.
