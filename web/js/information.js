@@ -66,11 +66,30 @@ function initInformationPages() {
 function initDiagnostics() {
   const page = document.getElementById('tab10');
   const log = document.getElementById('p10_log_view');
+  const output = document.getElementById('p10_log_output');
   const radio = document.getElementById('rx_panel');
   const crash = document.getElementById('p12_crash_panel');
   const buttons = page.querySelectorAll('[data-diagnostic]');
   const refreshCrash = initCrashDiagnostics();
   const stopCapture = initRadioDiagnostics();
+  // EspWebUI 0.0.17 expects a bracketed timestamp. Format only newly added
+  // rows and identify the level at the start of the actual message.
+  const levels = { E: 'log-error', W: 'log-warning', D: 'log-debug' };
+  new MutationObserver(changes => {
+    for (const change of changes) {
+      for (const row of change.addedNodes) {
+        if (row.nodeType !== 1) continue;
+        const match = /^(\d\d\.\d\d \d\d:\d\d:\d\d|--\.-- --:--:--)( +)(.*)$/s.exec(row.textContent);
+        if (!match) continue;
+        const [, stamp, gap, message] = match;
+        const level = /^([EWD])\s/.exec(message)?.[1];
+        row.className = levels[level] || 'log-info';
+        const time = document.createElement('time');
+        time.textContent = stamp;
+        row.replaceChildren(time, gap + message);
+      }
+    }
+  }).observe(output, { childList: true });
   function updateVisibility() {
     const active = page.classList.contains('active');
     log.classList.toggle('active', active && !log.hidden);

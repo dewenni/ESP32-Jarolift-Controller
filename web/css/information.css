@@ -75,8 +75,10 @@
 .information-page .is-connected[data-info-state]::before { background: var(--ui-connected); }
 .information-page .is-disconnected[data-info-state]::before { background: var(--pico-del-color); }
 .information-page [data-info-state="connection"] { color: var(--ui-text); }
+#tab10 { --log-time: light-dark(#476b87, #8fb2ce); }
 #p10_log_output { font: max(12px, 0.85rem)/1.7 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 #p10_log_output > div { padding: 0.35rem 0; border-bottom: 1px solid var(--ui-border); }
+#p10_log_output time { color: var(--log-time); white-space: nowrap; }
 #p10_log_output .log-warning { color: var(--ui-accent); }
 #p10_log_output .log-error { color: var(--pico-del-color); }
 #p10_log_output .log-debug { color: var(--ui-muted); }
@@ -116,9 +118,8 @@
 #rx_log button[aria-pressed="true"] { background: var(--ui-selected); }
 #rx_log button:focus-visible { outline: 2px solid var(--ui-target); outline-offset: -2px; }
 #rx_log span { white-space: nowrap; }
-#rx_log span:first-child, #rx_log span:last-child { color: var(--ui-muted); }
-#rx_log span:last-child { text-align: right; }
-#rx_log button[aria-pressed="true"] span:first-child { color: var(--ui-accent); }
+#rx_log span:first-child { color: var(--log-time); }
+#rx_log span:last-child { color: var(--ui-muted); text-align: right; }
 #rx_feedback { margin: 0 0 .5rem; }
 #rx_text { font-family: ui-monospace, monospace; }
 @container (max-width: 700px) {

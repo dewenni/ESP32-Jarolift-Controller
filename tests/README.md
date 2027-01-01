@@ -39,7 +39,7 @@ Individual scripts can also be run with `python3 tests/test_….py` or
 
 | Test | Purpose |
 | --- | --- |
-| `test_logger_buffer.py` | Actual logger callback/writer/reader: fragmented and colored IDF output, suppression of blank rows, numeric prefix timestamps with preserved message parentheses, interleaved task fragments, bounded pending-line overflow, truncated newlines, all 200 retained entries, bounded chronological batches, independent browser cursors, overwrite recovery, pause/resume, clear and 32-bit revision wrap. |
+| `test_logger_buffer.py` | Logger callback, ring buffer and Telnet reader. Checks fragmented and colored IDF output, blank rows, message parentheses, concurrent tasks, truncation, all 200 entries, compact timestamps across New Year and before clock sync, empty and full Telnet logs, independent cursors, overwrite recovery, pause, clear and 32-bit revision wrap. |
 | `test_wifi_reconnect.py` | Actual WLAN callbacks/retry loop with simulated events and timer: Info only on connection loss, immediate first recovery, delayed repeated attempts, OTA/scan guards, Ethernet priority, disabled WiFi, stack reset and reboot escalation. |
 | `test_position_model.cpp` | Direction-specific timing curves, slat times, reference direction, direct travel between known positions, reserve, reversal pause, STOP timing, endpoints and timer rollover. |
 | `test_shutter_position.py` | Actual position controller with a blocking 340 ms radio simulation: 200 ms collection, individual reference/endpoint starts and STOPs, 16 active and 16 waiting targets/replacement, overlapping direct runs, conflicting STOP deadlines, timing within 1 s under simulated load, STOP priority and very short moves, same-channel follow-ups, queue revalidation, unknown-start rejection, no-op, manual/remote cancellation, calibration ownership/timeout/apply, send failures, OTA and timer rollover. MQTT reports both reference directions, the estimated endpoints, the change of direction, final positions and unknown state on interruption or failure. |
@@ -75,8 +75,9 @@ minimal headers representing the hardware and transport interfaces.
 Passing these checks is not a complete system or hardware test. The logger buffer tests
 simulate interleaved calls but do not exercise ESP task scheduling or real WebSocket queues.
 The logger keeps four unfinished task lines without allocation; if all slots are occupied,
-it stores an interrupted line before reusing its slot. Entries retain the existing
-128-byte limit including the date prefix. The WLAN test checks retry decisions with
+it stores an interrupted line before reusing its slot. Each 108-byte entry holds a
+32-bit timestamp and up to 102 bytes of message text. WebUI and Telnet format the
+timestamp as `DD.MM HH:MM:SS` when reading the log. The WLAN test checks retry decisions with
 a fake timer and network; it cannot verify driver disconnect timing, DHCP or reconnection
 to an actual access point. The UI harness
 checks logic, not browser rendering, real WebSocket behavior or accessibility.
