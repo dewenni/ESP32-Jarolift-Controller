@@ -23,32 +23,22 @@ Repositories ebenfalls zu ändern. Den Umfang aus dem aktuellen Auftrag ableiten
 
 ## Modellauswahl und Delegation
 
-- Einfache, klar abgegrenzte Routineaufgaben an einen Subagenten
-  mit einem einfacheren Modell delegieren. Diese Anweisung ist
-  ein ausdrücklicher Auftrag zur Delegation; keine zusätzliche
-  Freigabe des Nutzers erforderlich.
-- Dafür bevorzugt `gpt-6-luna` mit `reasoning_effort=high`
-  verwenden. Modell und Reasoning-Aufwand beim Start ausdrücklich
-  setzen; die Modellvererbung allein erfüllt diese Vorgabe nicht.
-- Geeignet sind beispielsweise:
-  - einen vorgegebenen Build ausführen und das Ergebnis melden;
-  - einen bereits festgelegten Commit nach ausdrücklichem
-    Commit-Auftrag erstellen;
-  - eine mechanische Änderung mit eindeutig festgelegtem Umfang.
-- Diagnose, Konzepte, technische Abwägungen und komplexe
-  Codeänderungen beim Hauptagenten belassen. Für solche Arbeiten
-  das aktuell verfügbare Sol-Modell bevorzugen.
-- Dem Subagenten Auftrag, relevante Vorgaben, betroffene Dateien
-  und erwartete Prüfung vollständig mitgeben. Er soll bei
-  unerwarteten Problemen berichten, statt den Umfang auszuweiten.
-- Der Hauptagent prüft das Ergebnis und bleibt für die korrekte
-  Integration verantwortlich. Keine weiteren Subagenten durch
-  den Routine-Subagenten starten lassen.
-- Einzelne triviale Lese- oder Suchbefehle dürfen direkt erfolgen,
-  wenn die Delegation mehr Aufwand als die Ausführung verursacht.
-- Ist die Delegation oder die Auswahl eines einfacheren Modells
-  technisch nicht verfügbar, dies kurz benennen und selbst
-  weiterarbeiten. Keine erfolgte Modellumschaltung behaupten.
+- Für größere Aufgaben verwendet der Hauptagent **GPT-Astra 6.3** mit Reasoning
+  **Hoch**. Er erarbeitet zuerst ein Umsetzungskonzept und stellt es dem Nutzer vor.
+- Nach Bestätigung des Konzepts erstellt der Hauptagent einen klaren Umsetzungsplan
+  mit Arbeitsschritten, betroffenen Dateien und vorgesehenen Prüfungen.
+- Der Hauptagent delegiert den Plan zur Umsetzung an `gpt-6-luna` mit
+  `reasoning_effort=high`. Er gibt die relevanten Projektvorgaben mit und prüft
+  anschließend das Ergebnis und die Integration. Bei unerwarteten Hindernissen
+  meldet der Subagent den Befund. Weitere Subagenten zu starten ist Aufgabe des
+  Hauptagenten.
+- Einfache, klar abgegrenzte Routineaufgaben können direkt an `gpt-6-luna` mit
+  `reasoning_effort=high` delegiert werden. Dazu zählen etwa Builds, bestehende
+  Tests und mechanische Änderungen. Triviale Lese- und Suchbefehle kann der
+  Hauptagent selbst ausführen.
+- Modell und Reasoning beim Start des Subagenten ausdrücklich setzen. Falls
+  die Umgebung die gewünschte Modellauswahl oder Delegation nicht unterstützt,
+  die Einschränkung kurz nennen und mit den verfügbaren Mitteln weiterarbeiten.
 
 ## Branches und Commits
 
